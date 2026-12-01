@@ -20,56 +20,7 @@ import { FileTypeIcon } from "./components/FileTypeIcon";
 import { ThroughputChart } from "./components/ThroughputChart";
 import { AddUrlModal } from "./components/AddUrlModal";
 
-const INITIAL_ITEMS: DownloadItem[] = [
-  {
-    id: "1",
-    fileName: "ubuntu-24.04-desktop-amd64.iso",
-    url: "https://releases.ubuntu.com/24.04/ubuntu-24.04-desktop-amd64.iso",
-    category: "programs",
-    totalBytes: 5_700_000_000,
-    downloadedBytes: 3_100_000_000,
-    speedBytesPerSec: 48_200_000,
-    status: "downloading",
-    etaSeconds: 55,
-    segments: [65, 72, 81, 48, 59, 64, 70, 68].map((p, id) => ({ id, progress: p, active: true })),
-  },
-  {
-    id: "2",
-    fileName: "unreal-engine-assets-pack.zip",
-    url: "https://cdn.example.com/unreal-engine-assets-pack.zip",
-    category: "archives",
-    totalBytes: 1_400_000_000,
-    downloadedBytes: 820_000_000,
-    speedBytesPerSec: 31_400_000,
-    status: "downloading",
-    etaSeconds: 19,
-    segments: [55, 62, 58, 61, 52, 59, 60, 57].map((p, id) => ({ id, progress: p, active: true })),
-  },
-  {
-    id: "3",
-    fileName: "quarterly-report-final.pdf",
-    url: "https://docs.example.com/quarterly-report-final.pdf",
-    category: "documents",
-    totalBytes: 14_200_000,
-    downloadedBytes: 14_200_000,
-    speedBytesPerSec: 0,
-    status: "completed",
-    etaSeconds: 0,
-    segments: Array.from({ length: 8 }, (_, id) => ({ id, progress: 100, active: false })),
-  },
-  {
-    id: "4",
-    fileName: "studio-installer-v3.2.exe",
-    url: "https://downloads.example.com/studio-installer-v3.2.exe",
-    category: "programs",
-    totalBytes: 420_000_000,
-    downloadedBytes: 0,
-    speedBytesPerSec: 0,
-    status: "queued",
-    etaSeconds: null,
-    segments: Array.from({ length: 8 }, (_, id) => ({ id, progress: 0, active: false })),
-  },
-];
+const INITIAL_ITEMS: DownloadItem[] = [];
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
@@ -589,7 +540,15 @@ export function App() {
           Main Download List
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto px-5 space-y-2.5 pb-1">
-          {filteredItems.map((item) => {
+          {filteredItems.length === 0 ? (
+            <div className="neu-raised-sm rounded-2xl px-5 py-8 text-center text-xs text-[var(--neu-text-muted)]">
+              <div className="text-sm font-semibold text-[var(--neu-text)] mb-1">
+                No active downloads on this device
+              </div>
+              Click <strong>+ Add URL</strong> or start a download in your browser to sync it here.
+            </div>
+          ) : (
+            filteredItems.map((item) => {
             const pct =
               item.totalBytes > 0
                 ? Math.floor((item.downloadedBytes / item.totalBytes) * 100)
@@ -688,7 +647,8 @@ export function App() {
                 )}
               </div>
             );
-          })}
+          })
+          )}
         </div>
 
         {/* Bottom Inspector */}

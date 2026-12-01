@@ -1,6 +1,6 @@
 use rusqlite::Connection;
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter};
 
@@ -112,11 +112,20 @@ fn read_browser_history(browser: &str, history_path: &PathBuf) -> Vec<SyncedBrow
 pub fn spawn_history_watcher(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
         let mut last_seen: HashMap<String, SyncedBrowserDownload> = HashMap::new();
+        let mut tracked_active_ids: HashSet<String> = HashSet::new();
 
         loop {
             for (browser, path) in candidate_history_paths() {
                 let entries = read_browser_history(browser, &path);
                 for entry in entries {
+                    // Only sync downloads that are currently active (or were active since app launch)
+                    if entry.status == "downloading" {
+                        tracked_active_ids.insert(entry.id.clone());
+                    }
+                    if !tracked_active_ids.contains(&entry.id) {
+                        continue;
+                    }
+
                     let changed = match last_seen.get(&entry.id) {
                         Some(prev) => prev != &entry,
                         None => true,
