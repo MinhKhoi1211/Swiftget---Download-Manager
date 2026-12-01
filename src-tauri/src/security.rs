@@ -228,23 +228,8 @@ pub fn get_default_folders() -> DefaultFolders {
 }
 
 pub fn pick_folder_dialog() -> Option<String> {
-    let script = r#"
-Add-Type -AssemblyName System.Windows.Forms
-$dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-$dlg.Description = 'Choose where SwiftGet should save this file'
-$dlg.UseDescriptionForTitle = $true
-if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
-    Write-Output $dlg.SelectedPath
-}
-"#;
-    let out = Command::new("powershell")
-        .args(["-NoProfile", "-STA", "-Command", script])
-        .output()
-        .ok()?;
-    let selected = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if selected.is_empty() {
-        None
-    } else {
-        Some(selected)
-    }
+    rfd::FileDialog::new()
+        .set_title("Choose where SwiftGet should save this file")
+        .pick_folder()
+        .map(|p| p.to_string_lossy().to_string())
 }

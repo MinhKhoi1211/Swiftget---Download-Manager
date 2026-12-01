@@ -17,3 +17,4 @@ futures-util = "0.3"
 dirs = "5"
 rusqlite = { version = "0.32", features = ["bundled"] }
 librqbit = "9.1.0"
+rfd = "0.18.0"

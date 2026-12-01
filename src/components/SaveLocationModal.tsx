@@ -136,7 +136,7 @@ export const SaveLocationModal: React.FC<SaveLocationModalProps> = ({
             Save Destination
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className={`grid gap-2 ${recommendedPath !== folders.downloads ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
             <button
               type="button"
               onClick={() => setTargetDir(recommendedPath)}
@@ -153,21 +153,23 @@ export const SaveLocationModal: React.FC<SaveLocationModalProps> = ({
               </div>
             </button>
 
-            <button
-              type="button"
-              onClick={() => setTargetDir(folders.downloads)}
-              className={`p-2.5 rounded-xl text-left text-xs transition ${
-                targetDir === folders.downloads ? "neu-card-selected" : "neu-raised-sm"
-              }`}
-            >
-              <div className="font-semibold flex items-center justify-between">
-                <span>Downloads Folder</span>
-                {targetDir === folders.downloads && <Check className="w-3.5 h-3.5 text-[#E09F3E]" />}
-              </div>
-              <div className="font-mono-num text-[10px] text-[var(--neu-text-muted)] truncate mt-0.5">
-                {folders.downloads}
-              </div>
-            </button>
+            {recommendedPath !== folders.downloads && (
+              <button
+                type="button"
+                onClick={() => setTargetDir(folders.downloads)}
+                className={`p-2.5 rounded-xl text-left text-xs transition ${
+                  targetDir === folders.downloads ? "neu-card-selected" : "neu-raised-sm"
+                }`}
+              >
+                <div className="font-semibold flex items-center justify-between">
+                  <span>Downloads Folder</span>
+                  {targetDir === folders.downloads && <Check className="w-3.5 h-3.5 text-[#E09F3E]" />}
+                </div>
+                <div className="font-mono-num text-[10px] text-[var(--neu-text-muted)] truncate mt-0.5">
+                  {folders.downloads}
+                </div>
+              </button>
+            )}
           </div>
 
           <div className="flex gap-2 pt-1">
