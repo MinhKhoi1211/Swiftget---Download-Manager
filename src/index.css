@@ -117,8 +117,8 @@
     border-right: 1.5px solid var(--neu-border-default);
     border-radius: 14px;
     box-shadow:
-      -3px -3px 8px var(--neu-shadow-light),
-      5px 5px 12px var(--neu-shadow-dark);
+      4px 5px 10px var(--neu-shadow-dark),
+      0 2px 4px rgba(84, 11, 14, 0.08);
     transition: box-shadow 150ms ease-out,
       transform 150ms ease-out,
       filter 150ms ease-out;
@@ -128,8 +128,8 @@
     filter: brightness(0.97);
     transform: translateY(-1px);
     box-shadow:
-      -3px -3px 8px var(--neu-shadow-light),
-      6px 6px 14px var(--neu-shadow-dark);
+      5px 6px 12px var(--neu-shadow-dark),
+      0 3px 6px rgba(84, 11, 14, 0.12);
   }
 
   .neu-raised-sm:active {
@@ -186,7 +186,7 @@
       5px 5px 12px var(--neu-shadow-dark);
   }
 
-  /* Primary action button in Auburn (matte 3D, no shiny gloss) */
+  /* Primary action button in Auburn (matte 3D, zero shiny glow) */
   .neu-btn-primary {
     background: #9E2A2B;
     color: var(--neu-vanilla);
@@ -195,8 +195,8 @@
     border-right: 1.5px solid rgba(84, 11, 14, 0.55);
     border-radius: 14px;
     box-shadow:
-      -3px -3px 8px var(--neu-shadow-light),
-      5px 5px 12px rgba(84, 11, 14, 0.36);
+      4px 5px 10px rgba(84, 11, 14, 0.34),
+      0 2px 4px rgba(84, 11, 14, 0.18);
     transition: box-shadow 150ms ease-out,
       transform 150ms ease-out,
       filter 150ms ease-out;
