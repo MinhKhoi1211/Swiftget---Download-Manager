@@ -57,6 +57,7 @@ export function App() {
     segments: number;
   } | null>(null);
   const [switchFolder, setSwitchFolder] = useState("D:\\Downloads");
+  const [clipboardUrl, setClipboardUrl] = useState<string | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try {
       return localStorage.getItem("swiftget-theme") === "dark" ? "dark" : "light";
@@ -80,9 +81,13 @@ export function App() {
     let unlistenProgress: (() => void) | undefined;
     let unlistenHistory: (() => void) | undefined;
     let unlistenLowDisk: (() => void) | undefined;
+    let unlistenClipboard: (() => void) | undefined;
 
     (async () => {
       const { listen } = await import("@tauri-apps/api/event");
+      unlistenClipboard = await listen<string>("clipboard-url-detected", (event) => {
+        setClipboardUrl(event.payload);
+      });
       unlistenBrowser = await listen<{
         id: string;
         url: string;
@@ -211,6 +216,7 @@ export function App() {
       unlistenProgress?.();
       unlistenHistory?.();
       unlistenLowDisk?.();
+      unlistenClipboard?.();
     };
   }, []);
 
@@ -733,6 +739,37 @@ export function App() {
         onAdd={handleAddUrl}
         onAddTorrentFile={handleAddTorrentFile}
       />
+
+      {clipboardUrl && (
+        <div className="fixed bottom-5 right-5 z-[250] neu-shell rounded-2xl p-4 max-w-sm space-y-2.5 border border-[#E09F3E]">
+          <div className="text-xs font-bold text-[var(--neu-text)]">
+            Download Link Detected
+          </div>
+          <div className="font-mono-num text-[11px] text-[var(--neu-text-muted)] truncate">
+            {clipboardUrl}
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setClipboardUrl(null)}
+              className="neu-raised-sm px-3 py-1 rounded-xl text-xs font-semibold"
+            >
+              Dismiss
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const url = clipboardUrl;
+                setClipboardUrl(null);
+                handleAddUrl(url, 8);
+              }}
+              className="neu-btn-primary px-3 py-1 rounded-xl text-xs font-semibold"
+            >
+              Download Now
+            </button>
+          </div>
+        </div>
+      )}
 
       {lowDiskPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#540B0E]/30 backdrop-blur-xs p-4">

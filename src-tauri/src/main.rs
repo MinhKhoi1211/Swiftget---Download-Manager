@@ -2,9 +2,12 @@
 
 mod bridge;
 mod browser_sync;
+mod clipboard_watch;
 mod downloader;
 mod security;
 mod torrent;
+
+use tauri::Emitter;
 
 #[tauri::command]
 async fn start_download(
@@ -46,8 +49,22 @@ fn main() {
     tauri::Builder::default()
         .setup(|app| {
             let handle = app.handle().clone();
+            let _ = security::register_magnet_handler();
             bridge::spawn_bridge_server(handle.clone());
-            browser_sync::spawn_history_watcher(handle);
+            browser_sync::spawn_history_watcher(handle.clone());
+            clipboard_watch::spawn_clipboard_watcher(handle.clone());
+
+            // Check if launched via magnet: link or .torrent file
+            if let Some(arg) = std::env::args().nth(1) {
+                let lower = arg.to_lowercase();
+                if lower.starts_with("magnet:") || lower.ends_with(".torrent") || lower.starts_with("http") {
+                    let emit_handle = handle.clone();
+                    tauri::async_runtime::spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+                        let _ = emit_handle.emit("clipboard-url-detected", arg);
+                    });
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

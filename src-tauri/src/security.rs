@@ -125,3 +125,24 @@ pub fn free_disk_bytes(path: &Path) -> Option<u64> {
 pub fn free_disk_bytes(_path: &Path) -> Option<u64> {
     None
 }
+
+/// Registers SwiftGet in HKCU as the handler for `magnet:` links (no Admin required).
+pub fn register_magnet_handler() -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let exe_str = exe.to_string_lossy();
+    let cmd = format!("\"{exe_str}\" \"%1\"");
+
+    let commands: [(&[&str], &str); 3] = [
+        (&["add", r"HKCU\Software\Classes\magnet", "/ve", "/d", "URL:Magnet Protocol", "/f"], "magnet class"),
+        (&["add", r"HKCU\Software\Classes\magnet", "/v", "URL Protocol", "/d", "", "/f"], "URL Protocol"),
+        (&["add", r"HKCU\Software\Classes\magnet\shell\open\command", "/ve", "/d", &cmd, "/f"], "open command"),
+    ];
+
+    for (args, label) in commands {
+        let out = Command::new("reg").args(args).output().map_err(|e| e.to_string())?;
+        if !out.status.success() {
+            return Err(format!("Failed to register {label}"));
+        }
+    }
+    Ok(())
+}
