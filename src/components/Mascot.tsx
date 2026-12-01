@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import "../assets/mascot/mascot.css";
 
 export type MascotMood = "zooming" | "completed" | "idle" | "error";
@@ -9,8 +9,61 @@ interface MascotProps {
   className?: string;
 }
 
+const INTERACTIVE_TIPS = [
+  { title: "Hey there!", subtitle: "Click + Add URL to start" },
+  { title: "8-Segment Turbo", subtitle: "Parallel chunks ready" },
+  { title: "Defender Shield", subtitle: "Scan files after download" },
+  { title: "Disk Guard", subtitle: "Auto-warns on low space" },
+  { title: "Browser Sync", subtitle: "Tracks Chrome & Edge" },
+];
+
 export const Mascot: React.FC<MascotProps> = ({ mood, speedLabel, className = "" }) => {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [gaze, setGaze] = useState({ x: 0, y: 0 });
+  const [hopping, setHopping] = useState(false);
+  const [tipIndex, setTipIndex] = useState<number | null>(null);
+  const tipTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      const el = containerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = Math.max(-2.6, Math.min(2.6, (e.clientX - cx) / 70));
+      const dy = Math.max(-2.0, Math.min(2.0, (e.clientY - cy) / 70));
+      setGaze({ x: dx, y: dy });
+    };
+    window.addEventListener("mousemove", handleMouseMove, { passive: true });
+    return () => window.removeEventListener("mousemove", handleMouseMove);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (tipTimerRef.current) window.clearTimeout(tipTimerRef.current);
+    };
+  }, []);
+
+  const handleInteract = () => {
+    setHopping(true);
+    setTimeout(() => setHopping(false), 550);
+
+    setTipIndex((prev) => (prev === null ? 0 : (prev + 1) % INTERACTIVE_TIPS.length));
+    if (tipTimerRef.current) window.clearTimeout(tipTimerRef.current);
+    tipTimerRef.current = window.setTimeout(() => setTipIndex(null), 3500);
+  };
+
   const pillContent = (() => {
+    if (tipIndex !== null) {
+      const tip = INTERACTIVE_TIPS[tipIndex];
+      return {
+        title: tip.title,
+        subtitle: tip.subtitle,
+        titleClass: "mascot-pill-title-completed",
+        subtitleClass: "mascot-pill-subtitle-muted",
+      };
+    }
     switch (mood) {
       case "zooming":
         return {
@@ -55,12 +108,26 @@ export const Mascot: React.FC<MascotProps> = ({ mood, speedLabel, className = ""
 
   return (
     <div
-      className={`relative flex items-end gap-2.5 pt-2 select-none ${className}`}
-      role="status"
+      ref={containerRef}
+      role="button"
+      tabIndex={0}
+      onClick={handleInteract}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleInteract();
+        }
+      }}
+      title="Click mascot for a quick tip"
+      className={`relative flex items-end gap-2.5 pt-2 select-none cursor-pointer group focus:outline-none ${className}`}
       aria-label={`SwiftGet mascot: ${pillContent.title} ${pillContent.subtitle}`}
     >
       {/* Animated SwiftGet Mini Courier Mascot */}
-      <div className="relative w-[82px] h-[82px] shrink-0">
+      <div
+        className={`relative w-[82px] h-[82px] shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+          hopping ? "-translate-y-2 scale-110" : ""
+        }`}
+      >
         <svg
           viewBox="0 0 100 100"
           className="w-full h-full overflow-visible mascot-svg-glow"
@@ -199,8 +266,22 @@ export const Mascot: React.FC<MascotProps> = ({ mood, speedLabel, className = ""
               />
             </g>
 
-            {/* Expressive Eyes by Mood */}
-            {mood === "zooming" && (
+            {/* Expressive Eyes by Mood (tracks cursor gently) */}
+            <g style={{ transform: `translate(${gaze.x.toFixed(2)}px, ${gaze.y.toFixed(2)}px)` }}>
+              {hopping ? (
+                <>
+                  <path
+                    d="M38 48 Q41.5 43.5 45 48"
+                    stroke="#540B0E"
+                    strokeWidth="2.6"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="58.5" cy="47.5" r="2.7" fill="#540B0E" />
+                  <circle cx="57.6" cy="46.4" r="0.95" fill="#FFF3B0" />
+                </>
+              ) : (
+                <>
+                  {mood === "zooming" && (
               <>
                 <path
                   d="M38 48 Q41.5 43.5 45 48"
@@ -261,6 +342,9 @@ export const Mascot: React.FC<MascotProps> = ({ mood, speedLabel, className = ""
                 />
               </>
             )}
+                </>
+              )}
+            </g>
 
             {/* Warm Cheek Blushes */}
             <ellipse cx="36.5" cy="52" rx="2.8" ry="1.6" fill="#9E2A2B" opacity="0.22" />
