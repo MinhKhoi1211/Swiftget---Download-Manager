@@ -1,0 +1,307 @@
+/* SwiftGet Mini Mascot — Warm Neumorphic CSS Keyframe Animations */
+
+@keyframes mascot-bounce {
+  0%, 100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  25% {
+    transform: translateY(-5px) scale(0.98, 1.03);
+  }
+  50% {
+    transform: translateY(0) scale(1.03, 0.97);
+  }
+  75% {
+    transform: translateY(-3px) scale(0.99, 1.02);
+  }
+}
+
+@keyframes mascot-shadow-bounce {
+  0%, 100% {
+    transform: scaleX(1);
+    opacity: 0.28;
+  }
+  25% {
+    transform: scaleX(0.84);
+    opacity: 0.18;
+  }
+  50% {
+    transform: scaleX(1.06);
+    opacity: 0.32;
+  }
+  75% {
+    transform: scaleX(0.9);
+    opacity: 0.22;
+  }
+}
+
+@keyframes mascot-headphone-bob {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  25% {
+    transform: translateY(-1.5px) rotate(-1.5deg);
+  }
+  75% {
+    transform: translateY(-1px) rotate(1.5deg);
+  }
+}
+
+@keyframes mascot-earcup-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+}
+
+@keyframes mascot-arm-wave {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-16deg);
+  }
+  60% {
+    transform: rotate(8deg);
+  }
+}
+
+@keyframes mascot-celebrate {
+  0%, 100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  35% {
+    transform: translateY(-4px) rotate(-2deg);
+  }
+  70% {
+    transform: translateY(-2px) rotate(2deg);
+  }
+}
+
+@keyframes mascot-sparkle {
+  0%, 100% {
+    transform: scale(0.55) rotate(0deg);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.15) rotate(22deg);
+    opacity: 1;
+  }
+}
+
+@keyframes mascot-sleep-breathe {
+  0%, 100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.02, 0.985);
+  }
+}
+
+@keyframes mascot-zzz-float {
+  0% {
+    transform: translate(0, 4px) scale(0.75);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate(6px, -10px) scale(1.08);
+    opacity: 0;
+  }
+}
+
+@keyframes mascot-error-wobble {
+  0%, 100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  20% {
+    transform: translateX(-2px) rotate(-2.5deg);
+  }
+  40% {
+    transform: translateX(2px) rotate(2.5deg);
+  }
+  60% {
+    transform: translateX(-1.5px) rotate(-1.5deg);
+  }
+  80% {
+    transform: translateX(1.5px) rotate(1.5deg);
+  }
+}
+
+@keyframes mascot-alert-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.14);
+    opacity: 1;
+  }
+}
+
+/* Mood animation classes */
+.mascot-body-zooming {
+  transform-origin: 50% 85%;
+  animation: mascot-bounce 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.mascot-shadow-zooming {
+  transform-origin: 50% 92%;
+  animation: mascot-shadow-bounce 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.mascot-headphones-zooming {
+  transform-origin: 50% 42%;
+  animation: mascot-headphone-bob 0.65s ease-in-out infinite;
+}
+
+.mascot-earcup-zooming {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-earcup-pulse 0.65s ease-in-out infinite;
+}
+
+.mascot-arm-zooming {
+  transform-origin: 70px 63px;
+  animation: mascot-arm-wave 0.95s ease-in-out infinite;
+}
+
+.mascot-body-completed {
+  transform-origin: 50% 85%;
+  animation: mascot-celebrate 1.8s ease-in-out infinite;
+}
+
+.mascot-sparkle-1 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-sparkle 1.6s ease-in-out infinite;
+}
+
+.mascot-sparkle-2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-sparkle 1.6s ease-in-out 0.55s infinite;
+}
+
+.mascot-sparkle-3 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-sparkle 1.6s ease-in-out 1.05s infinite;
+}
+
+.mascot-body-idle {
+  transform-origin: 50% 85%;
+  animation: mascot-sleep-breathe 3.2s ease-in-out infinite;
+}
+
+.mascot-zzz-1 {
+  animation: mascot-zzz-float 2.6s ease-out infinite;
+}
+
+.mascot-zzz-2 {
+  animation: mascot-zzz-float 2.6s ease-out 0.9s infinite;
+}
+
+.mascot-body-error {
+  transform-origin: 50% 80%;
+  animation: mascot-error-wobble 2.2s ease-in-out infinite;
+}
+
+.mascot-alert-error {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mascot-alert-pulse 1.2s ease-in-out infinite;
+}
+
+/* Soft Warm Neumorphic Speech Pill */
+.mascot-speech-pill {
+  background: linear-gradient(145deg, #fbf7ea 0%, #f3ebd3 100%);
+  border: 1px solid rgba(84, 11, 14, 0.08);
+  box-shadow:
+    -4px -4px 10px rgba(255, 255, 255, 0.85),
+    4px 5px 12px rgba(84, 11, 14, 0.12),
+    inset 0 1px 0 rgba(255, 243, 176, 0.65);
+}
+
+.mascot-pill-title-default {
+  color: var(--neu-text, #540B0E);
+}
+
+.mascot-pill-title-completed {
+  color: #335C67;
+}
+
+.mascot-pill-title-error {
+  color: #9E2A2B;
+}
+
+.mascot-pill-subtitle {
+  color: #335C67;
+}
+
+.mascot-pill-subtitle-muted {
+  color: var(--neu-text, #540B0E);
+}
+
+.mascot-zzz-primary {
+  fill: #335C67;
+}
+
+.mascot-zzz-secondary {
+  fill: var(--neu-text, #540B0E);
+}
+
+/* Dark Mode Overrides */
+:root[data-theme="dark"] .mascot-speech-pill {
+  background: var(--neu-surface, linear-gradient(145deg, #271C1F 0%, #211619 100%));
+  border: 1px solid var(--neu-divider, rgba(255, 243, 176, 0.12));
+  box-shadow:
+    -4px -4px 10px var(--neu-shadow-light, rgba(50, 35, 39, 0.7)),
+    4px 5px 12px var(--neu-shadow-dark, rgba(13, 8, 9, 0.85)),
+    inset 0 1px 0 rgba(255, 243, 176, 0.08);
+}
+
+:root[data-theme="dark"] .mascot-svg-glow {
+  filter: drop-shadow(0 4px 12px rgba(224, 159, 62, 0.22));
+}
+
+:root[data-theme="dark"] .mascot-pill-title-completed,
+:root[data-theme="dark"] .mascot-pill-title-error {
+  color: #E09F3E;
+}
+
+:root[data-theme="dark"] .mascot-pill-subtitle,
+:root[data-theme="dark"] .mascot-pill-subtitle-muted {
+  color: var(--neu-text-muted, rgba(255, 243, 176, 0.68));
+}
+
+:root[data-theme="dark"] .mascot-zzz-primary {
+  fill: #E09F3E;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-body-zooming,
+  .mascot-shadow-zooming,
+  .mascot-headphones-zooming,
+  .mascot-earcup-zooming,
+  .mascot-arm-zooming,
+  .mascot-body-completed,
+  .mascot-sparkle-1,
+  .mascot-sparkle-2,
+  .mascot-sparkle-3,
+  .mascot-body-idle,
+  .mascot-zzz-1,
+  .mascot-zzz-2,
+  .mascot-body-error,
+  .mascot-alert-error {
+    animation: none !important;
+  }
+}

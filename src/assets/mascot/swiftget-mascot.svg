@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <defs>
+    <radialGradient id="mascotBodyGrad" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#FFF3B0" />
+      <stop offset="42%" stop-color="#E09F3E" />
+      <stop offset="100%" stop-color="#C9872B" />
+    </radialGradient>
+    <linearGradient id="mascotSuitGrad" x1="25%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#3E6F7C" />
+      <stop offset="55%" stop-color="#335C67" />
+      <stop offset="100%" stop-color="#25454E" />
+    </linearGradient>
+    <linearGradient id="headbandGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#732023" />
+      <stop offset="50%" stop-color="#540B0E" />
+      <stop offset="100%" stop-color="#3B0608" />
+    </linearGradient>
+  </defs>
+
+  <!-- Soft ground shadow -->
+  <ellipse cx="50" cy="92" rx="22" ry="4.5" fill="#540B0E" opacity="0.22" />
+
+  <!-- Feet -->
+  <ellipse cx="41" cy="87" rx="5.5" ry="4" fill="#C9872B" />
+  <ellipse cx="40.5" cy="86" rx="3.5" ry="2" fill="#E09F3E" />
+  <ellipse cx="59" cy="87" rx="5.5" ry="4" fill="#C9872B" />
+  <ellipse cx="58.5" cy="86" rx="3.5" ry="2" fill="#E09F3E" />
+
+  <!-- Left Arm -->
+  <path d="M29 63 C22 65, 21 73, 26 75 C30 76, 32 71, 32 66 Z" fill="#E09F3E" stroke="#C9872B" stroke-width="1" />
+  <!-- Right Arm (Waving) -->
+  <path d="M70 63 C77 58, 82 52, 79 48 C76 45, 71 50, 68 58 Z" fill="#E09F3E" stroke="#C9872B" stroke-width="1" />
+
+  <!-- Main Capsule Body -->
+  <rect x="29" y="25" width="42" height="58" rx="21" fill="url(#mascotBodyGrad)" />
+
+  <!-- Police Blue Lower Outfit -->
+  <path d="M29 60 C29 60, 40 63, 50 63 C60 63, 71 60, 71 60 L71 64 C71 76, 61.6 84, 50 84 C38.4 84, 29 76, 29 64 Z" fill="url(#mascotSuitGrad)" />
+  <path d="M31 61 C41 63.5, 59 63.5, 69 61" stroke="#FFF3B0" stroke-opacity="0.35" stroke-width="1.2" stroke-linecap="round" />
+
+  <!-- Specular Highlight on Forehead -->
+  <ellipse cx="40" cy="36" rx="6.5" ry="3.2" transform="rotate(-24 40 36)" fill="#FFF3B0" opacity="0.55" />
+
+  <!-- Headphones Band -->
+  <path d="M26 51 C26 22, 74 22, 74 51" stroke="url(#headbandGrad)" stroke-width="5.5" stroke-linecap="round" />
+  <path d="M31 35 C38 24, 62 24, 69 35" stroke="#FFF3B0" stroke-opacity="0.28" stroke-width="1.4" stroke-linecap="round" />
+
+  <!-- Headphone Ear Cups -->
+  <rect x="20" y="42" width="10" height="19" rx="5" fill="#540B0E" />
+  <rect x="22" y="45" width="4.5" height="13" rx="2.25" fill="#E09F3E" />
+  <rect x="70" y="42" width="10" height="19" rx="5" fill="#540B0E" />
+  <rect x="73.5" y="45" width="4.5" height="13" rx="2.25" fill="#E09F3E" />
+
+  <!-- Expressive Happy Eyes -->
+  <path d="M38 48 Q41.5 43.5 45 48" stroke="#540B0E" stroke-width="2.6" stroke-linecap="round" />
+  <path d="M55 48 Q58.5 43.5 62 48" stroke="#540B0E" stroke-width="2.6" stroke-linecap="round" />
+
+  <!-- Warm Cheeks -->
+  <ellipse cx="36.5" cy="52" rx="2.8" ry="1.6" fill="#9E2A2B" opacity="0.25" />
+  <ellipse cx="63.5" cy="52" rx="2.8" ry="1.6" fill="#9E2A2B" opacity="0.25" />
+
+  <!-- Smile -->
+  <path d="M45.5 53 Q50 57.5 54.5 53" stroke="#540B0E" stroke-width="2.4" stroke-linecap="round" />
+</svg>

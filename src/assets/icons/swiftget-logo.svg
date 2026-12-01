@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="SwiftGet Logo">
+  <defs>
+    <linearGradient id="sg-badge-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF3B0" />
+      <stop offset="32%" stop-color="#E09F3E" />
+      <stop offset="100%" stop-color="#E09F3E" />
+    </linearGradient>
+    <linearGradient id="sg-arrow-grad" x1="20" y1="14" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#9E2A2B" />
+      <stop offset="100%" stop-color="#540B0E" />
+    </linearGradient>
+  </defs>
+
+  <!-- Raised Hunyadi Yellow badge -->
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#sg-badge-bg)" stroke="#540B0E" stroke-opacity="0.22" stroke-width="1.5" />
+
+  <!-- Top-left inner warm Vanilla highlight -->
+  <path d="M18 6.5H46C52.35 6.5 57.5 11.65 57.5 18V20" stroke="#FFF3B0" stroke-opacity="0.75" stroke-width="2" stroke-linecap="round" />
+
+  <!-- Bottom-right subtle depth rim -->
+  <path d="M57.5 44V46C57.5 52.35 52.35 57.5 46 57.5H18" stroke="#540B0E" stroke-opacity="0.25" stroke-width="2" stroke-linecap="round" />
+
+  <!-- Swift speed wings on the left of the arrow -->
+  <path d="M13 20H24L21.5 24H15.5L13 20Z" fill="#9E2A2B" />
+  <path d="M15.5 26.5H24L22.5 30H18L15.5 26.5Z" fill="#540B0E" />
+
+  <!-- Bold downward download arrow -->
+  <path d="M29 14H39V29H46L34 42L22 29H29V14Z" fill="url(#sg-arrow-grad)" stroke="#540B0E" stroke-width="1.2" stroke-linejoin="round" />
+
+  <!-- Crisp download tray -->
+  <path d="M16 40V45C16 47.7614 18.2386 50 21 50H43C45.7614 50 48 47.7614 48 45V40" stroke="#540B0E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="24" y="44" width="16" height="3" rx="1.5" fill="#9E2A2B" />
+</svg>

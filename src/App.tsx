@@ -1,0 +1,505 @@
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  Plus,
+  Play,
+  Pause,
+  Trash2,
+  Search,
+  Minus,
+  Square,
+  X,
+  Moon,
+  Sun,
+} from "lucide-react";
+import swiftgetLogo from "./assets/icons/swiftget-logo.svg";
+import { DownloadCategory, DownloadItem } from "./types";
+import { Mascot } from "./components/Mascot";
+import { FileTypeIcon } from "./components/FileTypeIcon";
+import { ThroughputChart } from "./components/ThroughputChart";
+import { AddUrlModal } from "./components/AddUrlModal";
+
+const INITIAL_ITEMS: DownloadItem[] = [
+  {
+    id: "1",
+    fileName: "ubuntu-24.04-desktop-amd64.iso",
+    url: "https://releases.ubuntu.com/24.04/ubuntu-24.04-desktop-amd64.iso",
+    category: "programs",
+    totalBytes: 5_700_000_000,
+    downloadedBytes: 3_100_000_000,
+    speedBytesPerSec: 48_200_000,
+    status: "downloading",
+    etaSeconds: 55,
+    segments: [65, 72, 81, 48, 59, 64, 70, 68].map((p, id) => ({ id, progress: p, active: true })),
+  },
+  {
+    id: "2",
+    fileName: "unreal-engine-assets-pack.zip",
+    url: "https://cdn.example.com/unreal-engine-assets-pack.zip",
+    category: "archives",
+    totalBytes: 1_400_000_000,
+    downloadedBytes: 820_000_000,
+    speedBytesPerSec: 31_400_000,
+    status: "downloading",
+    etaSeconds: 19,
+    segments: [55, 62, 58, 61, 52, 59, 60, 57].map((p, id) => ({ id, progress: p, active: true })),
+  },
+  {
+    id: "3",
+    fileName: "quarterly-report-final.pdf",
+    url: "https://docs.example.com/quarterly-report-final.pdf",
+    category: "documents",
+    totalBytes: 14_200_000,
+    downloadedBytes: 14_200_000,
+    speedBytesPerSec: 0,
+    status: "completed",
+    etaSeconds: 0,
+    segments: Array.from({ length: 8 }, (_, id) => ({ id, progress: 100, active: false })),
+  },
+  {
+    id: "4",
+    fileName: "studio-installer-v3.2.exe",
+    url: "https://downloads.example.com/studio-installer-v3.2.exe",
+    category: "programs",
+    totalBytes: 420_000_000,
+    downloadedBytes: 0,
+    speedBytesPerSec: 0,
+    status: "queued",
+    etaSeconds: null,
+    segments: Array.from({ length: 8 }, (_, id) => ({ id, progress: 0, active: false })),
+  },
+];
+
+function formatBytes(bytes: number): string {
+  if (bytes === 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.floor(Math.log10(bytes) / 3);
+  const val = bytes / Math.pow(1000, i);
+  return `${Number.isInteger(val) ? val : val.toFixed(1)} ${units[i]}`;
+}
+
+function guessCategory(fileName: string): DownloadCategory {
+  const lower = fileName.toLowerCase();
+  if (/\.(mp4|mkv|mov|webm)$/.test(lower)) return "videos";
+  if (/\.(mp3|flac|wav|aac)$/.test(lower)) return "audio";
+  if (/\.(pdf|docx?|xlsx?|txt)$/.test(lower)) return "documents";
+  if (/\.(zip|rar|7z|tar|gz)$/.test(lower)) return "archives";
+  return "programs";
+}
+
+export function App() {
+  const [items, setItems] = useState<DownloadItem[]>(INITIAL_ITEMS);
+  const [selectedId, setSelectedId] = useState<string>("1");
+  const [filter, setFilter] = useState<string>("downloading");
+  const [search, setSearch] = useState("");
+  const [turboMode, setTurboMode] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">(() => {
+    try {
+      return localStorage.getItem("swiftget-theme") === "dark" ? "dark" : "light";
+    } catch {
+      return "light";
+    }
+  });
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem("swiftget-theme", theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  const filteredItems = useMemo(() => {
+    return items.filter((item) => {
+      const matchesSearch = item.fileName.toLowerCase().includes(search.toLowerCase());
+      if (!matchesSearch) return false;
+      if (filter === "all" || filter === "downloading") return true;
+      if (["queued", "completed", "failed"].includes(filter)) {
+        return item.status === filter;
+      }
+      return item.category === filter;
+    });
+  }, [items, filter, search]);
+
+  const selectedItem = items.find((i) => i.id === selectedId) ?? filteredItems[0];
+  const activeCount = items.filter((i) => i.status === "downloading").length;
+  const queuedCount = items.filter((i) => i.status === "queued").length;
+
+  const primarySpeedMb =
+    selectedItem && selectedItem.status === "downloading"
+      ? selectedItem.speedBytesPerSec / 1_000_000
+      : (items.find((i) => i.status === "downloading")?.speedBytesPerSec ?? 0) / 1_000_000;
+
+  const mascotMood =
+    activeCount > 0
+      ? "zooming"
+      : items.some((i) => i.status === "failed")
+        ? "error"
+        : items.length > 0
+          ? "completed"
+          : "idle";
+
+  const handleAddUrl = async (url: string, segCount: number) => {
+    const fileName = url.split("/").pop()?.split("?")[0] || "download.bin";
+    const id = crypto.randomUUID();
+    const newItem: DownloadItem = {
+      id,
+      fileName,
+      url,
+      category: guessCategory(fileName),
+      totalBytes: 850_000_000,
+      downloadedBytes: 0,
+      speedBytesPerSec: 36_500_000,
+      status: "downloading",
+      etaSeconds: 24,
+      segments: Array.from({ length: segCount }, (_, idx) => ({
+        id: idx,
+        progress: 0,
+        active: true,
+      })),
+    };
+    setItems((prev) => [newItem, ...prev]);
+    setSelectedId(id);
+
+    if ("__TAURI_INTERNALS__" in window) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      invoke("start_download", { id, url, segments: segCount }).catch(console.error);
+    }
+  };
+
+  const toggleSelectedPause = (pause: boolean) => {
+    if (!selectedItem) return;
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === selectedItem.id && i.status !== "completed"
+          ? { ...i, status: pause ? "paused" : "downloading" }
+          : i
+      )
+    );
+  };
+
+  const deleteSelected = () => {
+    if (!selectedItem) return;
+    setItems((prev) => prev.filter((i) => i.id !== selectedItem.id));
+  };
+
+  const handleWindowAction = async (action: "minimize" | "maximize" | "close") => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    const win = getCurrentWindow();
+    if (action === "minimize") await win.minimize();
+    if (action === "maximize") await win.toggleMaximize();
+    if (action === "close") await win.close();
+  };
+
+  return (
+    <div className="bg-[var(--neu-canvas)] h-screen w-screen overflow-hidden flex font-sans text-[var(--neu-text)] select-none transition-colors duration-200">
+      {/* Left Sidebar */}
+      <aside className="w-56 shrink-0 border-r border-[var(--neu-divider)] bg-[var(--neu-sidebar)] px-4 py-5 flex flex-col justify-between transition-colors duration-200">
+        <div className="space-y-5">
+          {/* Brand */}
+          <div data-tauri-drag-region className="flex items-center gap-3 px-1">
+            <img src={swiftgetLogo} alt="SwiftGet" className="w-10 h-10 rounded-xl shadow-md" />
+            <span className="text-xl font-bold tracking-tight text-[var(--neu-text)]">SwiftGet</span>
+          </div>
+
+          {/* Status Nav */}
+          <div className="space-y-1.5 text-[13px]">
+            <button
+              onClick={() => setFilter("all")}
+              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between ${
+                filter === "all" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+              }`}
+            >
+              <span>All Downloads</span>
+              {filter === "all" && <span className="w-2 h-2 rounded-full bg-[#E09F3E]" />}
+            </button>
+
+            <button
+              onClick={() => setFilter("downloading")}
+              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between ${
+                filter === "downloading" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+              }`}
+            >
+              <span>Active ({activeCount})</span>
+              {filter === "downloading" && <span className="w-2 h-2 rounded-full bg-[#E09F3E]" />}
+            </button>
+
+            <button
+              onClick={() => setFilter("queued")}
+              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between ${
+                filter === "queued" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+              }`}
+            >
+              <span>Queued ({queuedCount})</span>
+              {filter === "queued" && <span className="w-2 h-2 rounded-full bg-[#E09F3E]" />}
+            </button>
+
+            <div className="flex items-center gap-3 px-3 py-1">
+              <button
+                onClick={() => setFilter("completed")}
+                className={`font-medium transition ${
+                  filter === "completed" ? "underline font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+                }`}
+              >
+                Completed
+              </button>
+              <button
+                onClick={() => setFilter("failed")}
+                className={`font-medium transition ${
+                  filter === "failed" ? "underline font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+                }`}
+              >
+                Failed
+              </button>
+            </div>
+          </div>
+
+          {/* Categories */}
+          <div className="space-y-1.5 pt-2 border-t border-[var(--neu-divider)] text-[13px]">
+            <div className="px-3 pb-1 text-[11px] uppercase tracking-wider text-[var(--neu-text-muted)] font-bold">
+              CATEGORIES
+            </div>
+            {[
+              { key: "videos", label: "Videos" },
+              { key: "audio", label: "Audio" },
+              { key: "documents", label: "Documents" },
+              { key: "programs", label: "Programs" },
+              { key: "archives", label: "Archives" },
+            ].map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => setFilter(key)}
+                className={`w-full text-left px-3 py-1 rounded-full transition ${
+                  filter === key
+                    ? "neu-inset font-semibold text-[var(--neu-text)]"
+                    : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Reactive Mini Mascot */}
+        <Mascot mood={mascotMood} speedLabel={`${primarySpeedMb.toFixed(1)} MB/s`} />
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 flex flex-col min-w-0">
+        {/* Custom Title Bar */}
+        <div
+          data-tauri-drag-region
+          className="h-9 px-4 flex items-center justify-end gap-2 border-b border-[var(--neu-divider)]"
+        >
+          <button
+            type="button"
+            onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+            aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            className="p-1.5 rounded-lg hover:bg-[var(--neu-divider)] text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] transition"
+          >
+            {theme === "dark" ? <Sun className="w-3.5 h-3.5 text-[#E09F3E]" /> : <Moon className="w-3.5 h-3.5" />}
+          </button>
+          <button
+            onClick={() => handleWindowAction("minimize")}
+            className="p-1.5 rounded-lg hover:bg-[var(--neu-divider)] text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] transition"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => handleWindowAction("maximize")}
+            className="p-1.5 rounded-lg hover:bg-[var(--neu-divider)] text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] transition"
+          >
+            <Square className="w-3 h-3" />
+          </button>
+          <button
+            onClick={() => handleWindowAction("close")}
+            className="p-1.5 rounded-lg hover:bg-[#9E2A2B] text-[var(--neu-text-muted)] hover:text-[#FFF3B0] transition"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        {/* Command Toolbar */}
+        <div className="px-5 py-3 flex items-center justify-between gap-2 flex-nowrap">
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={() => setModalOpen(true)}
+              className="neu-btn-primary flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition hover:brightness-105 whitespace-nowrap"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add URL
+            </button>
+            <button
+              onClick={() => toggleSelectedPause(false)}
+              className="neu-raised-sm flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[var(--neu-text)] hover:opacity-85 transition whitespace-nowrap"
+            >
+              <Play className="w-3.5 h-3.5" /> Resume
+            </button>
+            <button
+              onClick={() => toggleSelectedPause(true)}
+              className="neu-raised-sm flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[var(--neu-text)] hover:opacity-85 transition whitespace-nowrap"
+            >
+              <Pause className="w-3.5 h-3.5" /> Pause
+            </button>
+            <button
+              onClick={deleteSelected}
+              className="neu-raised-sm flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[var(--neu-text)] hover:text-[#9E2A2B] transition whitespace-nowrap"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Delete
+            </button>
+
+            <button
+              onClick={() => setTurboMode((v) => !v)}
+              className="flex items-center gap-1.5 ml-1 text-xs font-medium text-[var(--neu-text)] whitespace-nowrap"
+            >
+              <span>Turbo Mode</span>
+              <span
+                className="w-10 h-5 rounded-full p-0.5 transition shadow-inner border border-[var(--neu-divider)]"
+                style={{ backgroundColor: turboMode ? "#E09F3E" : "var(--neu-track-off)" }}
+              >
+                <span
+                  className={`block w-4 h-4 rounded-full bg-[#FFFDF7] shadow transition-transform ${
+                    turboMode ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </span>
+            </button>
+          </div>
+
+          {/* Search */}
+          <div className="relative w-44 lg:w-52 shrink">
+            <Search className="w-3.5 h-3.5 text-[var(--neu-text-muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search downloads..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="neu-inset w-full rounded-xl pl-8 pr-3 py-1.5 text-xs text-[var(--neu-text)] placeholder:text-[var(--neu-text-muted)] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {/* Main Download List */}
+        <div className="px-5 pb-1.5 text-xs font-semibold text-[var(--neu-text-muted)]">
+          Main Download List
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 space-y-2.5 pb-1">
+          {filteredItems.map((item) => {
+            const pct =
+              item.totalBytes > 0
+                ? Math.floor((item.downloadedBytes / item.totalBytes) * 100)
+                : 0;
+            const isSelected = selectedItem?.id === item.id;
+            return (
+              <div
+                key={item.id}
+                onClick={() => setSelectedId(item.id)}
+                className={`rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition ${
+                  isSelected ? "neu-card-selected" : "neu-raised-sm hover:brightness-[1.01]"
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <FileTypeIcon
+                    category={item.category}
+                    fileName={item.fileName}
+                    size={26}
+                    className="w-7 h-7 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2 text-[13px] font-semibold">
+                      <span className="truncate">{item.fileName}</span>
+                      <span className="text-xs font-normal text-[var(--neu-text-muted)] shrink-0">
+                        | {formatBytes(item.downloadedBytes)} / {formatBytes(item.totalBytes)}
+                      </span>
+                    </div>
+                    {/* Inset Neumorphic Progress Track */}
+                    <div className="mt-1.5 h-2.5 w-full max-w-md rounded-full neu-inset overflow-hidden relative">
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${pct}%`,
+                          backgroundColor: item.status === "completed" ? "#335C67" : "#E09F3E",
+                        }}
+                      />
+                      <span className="absolute inset-0 flex items-center justify-center text-[9px] font-bold text-[var(--neu-text)]">
+                        {pct}%
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {item.status === "completed" ? (
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-[#335C67] text-[#FFF3B0]">
+                      Done
+                    </span>
+                    <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-[#335C67] text-[#FFF3B0]">
+                      Completed
+                    </span>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-3 shrink-0">
+                    {item.status === "downloading" && (
+                      <span className="text-xs font-medium text-[var(--neu-text-muted)]">
+                        {(item.speedBytesPerSec / 1_000_000).toFixed(1)} MB/s | {item.etaSeconds}s
+                      </span>
+                    )}
+                    <span
+                      className={`px-3 py-1 rounded-full text-[11px] font-semibold capitalize ${
+                        item.status === "queued"
+                          ? "bg-[#E09F3E] text-[#540B0E]"
+                          : item.status === "paused"
+                            ? "bg-[#9E2A2B]/20 text-[#9E2A2B]"
+                            : "bg-[#335C67] text-[#FFF3B0]"
+                      }`}
+                    >
+                      {item.status}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Bottom Inspector */}
+        <div className="px-5 pb-4 pt-2 grid grid-cols-1 md:grid-cols-2 gap-4 h-36 shrink-0">
+          <div className="neu-raised rounded-2xl p-4 flex flex-col justify-between">
+            <div className="text-xs font-semibold text-[var(--neu-text)] mb-2">
+              Segment Connections ({selectedItem?.segments.filter((s) => s.active).length ?? 0} Active)
+            </div>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2 overflow-y-auto">
+              {(selectedItem?.segments ?? []).slice(0, 6).map((seg, idx) => (
+                <div key={seg.id} className="h-3 rounded-full neu-inset overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{
+                      width: `${seg.progress}%`,
+                      backgroundColor: idx % 2 === 0 ? "#E09F3E" : "#335C67",
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="neu-raised rounded-2xl p-4">
+            <ThroughputChart
+              points={[6, 15, 19, 17, 25, 39, 32, 30, 18]}
+              secondaryPoints={[4, 10, 14, 18, 22, 27, 34, 38, 20]}
+              peakLabel="50 MB/s"
+            />
+          </div>
+        </div>
+      </main>
+
+      <AddUrlModal open={modalOpen} onClose={() => setModalOpen(false)} onAdd={handleAddUrl} />
+    </div>
+  );
+}
+
+export default App;
