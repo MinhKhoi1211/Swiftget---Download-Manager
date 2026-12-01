@@ -687,9 +687,11 @@ export function App() {
           ) : (
             filteredItems.map((item) => {
             const pct =
-              item.totalBytes > 0
-                ? Math.floor((item.downloadedBytes / item.totalBytes) * 100)
-                : 0;
+              item.status === "completed"
+                ? 100
+                : item.totalBytes > 1
+                  ? Math.min(100, Math.max(0, Math.floor((item.downloadedBytes / item.totalBytes) * 100)))
+                  : 0;
             const isSelected = selectedItem?.id === item.id;
             return (
               <div
@@ -715,7 +717,9 @@ export function App() {
                     <div className="flex items-center gap-2 text-[13px] font-semibold">
                       <span className="truncate">{item.fileName}</span>
                       <span className="font-mono-num text-xs font-normal text-[var(--neu-text-muted)] shrink-0">
-                        | {formatBytes(item.downloadedBytes)} / {formatBytes(item.totalBytes)}
+                        | {item.totalBytes > 1
+                          ? `${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}`
+                          : formatBytes(item.downloadedBytes)}
                       </span>
                     </div>
                     {/* Inset Neumorphic Progress Track */}
@@ -747,7 +751,7 @@ export function App() {
                         item.virusStatus === "infected"
                           ? "bg-[#9E2A2B] text-[#FFF3B0]"
                           : item.virusStatus === "clean"
-                            ? "bg-[#335C67]/20 text-[#335C67]"
+                            ? "bg-[#335C67] text-[#FFF3B0]"
                             : "neu-raised-sm text-[var(--neu-text)]"
                       }`}
                     >
