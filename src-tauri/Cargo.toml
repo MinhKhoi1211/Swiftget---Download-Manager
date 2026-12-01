@@ -1,6 +1,6 @@
 [package]
 name = "swiftget"
-version = "0.1.0"
+version = "0.2.0"
 description = "SwiftGet - High-speed segmented Windows Download Manager"
 edition = "2021"
 
