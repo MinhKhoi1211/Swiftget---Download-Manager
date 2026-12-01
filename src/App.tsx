@@ -12,6 +12,7 @@ import {
   Sun,
   ShieldCheck,
   HardDrive,
+  FolderDown,
 } from "lucide-react";
 import swiftgetLogo from "./assets/icons/swiftget-logo.svg";
 import { DownloadCategory, DownloadItem } from "./types";
@@ -346,7 +347,7 @@ export function App() {
   };
 
   return (
-    <div className="bg-[var(--neu-canvas)] h-screen w-screen overflow-hidden flex font-sans text-[var(--neu-text)] select-none transition-colors duration-200">
+    <div className="bg-[var(--neu-canvas)] min-h-[100dvh] h-[100dvh] w-screen overflow-hidden flex font-sans text-[var(--neu-text)] select-none transition-colors duration-200">
       {/* Left Sidebar */}
       <aside className="w-56 shrink-0 border-r border-[var(--neu-divider)] bg-[var(--neu-sidebar)] px-4 py-5 flex flex-col justify-between transition-colors duration-200">
         <div className="space-y-5">
@@ -541,11 +542,24 @@ export function App() {
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto px-5 space-y-2.5 pb-1">
           {filteredItems.length === 0 ? (
-            <div className="neu-raised-sm rounded-2xl px-5 py-8 text-center text-xs text-[var(--neu-text-muted)]">
-              <div className="text-sm font-semibold text-[var(--neu-text)] mb-1">
+            <div className="neu-raised rounded-[14px] px-6 py-8 flex flex-col items-center justify-center text-center gap-2.5">
+              <div className="neu-inset w-11 h-11 rounded-[14px] flex items-center justify-center text-[#335C67]">
+                <FolderDown className="w-5 h-5" />
+              </div>
+              <div className="text-sm font-semibold text-[var(--neu-text)]">
                 No active downloads on this device
               </div>
-              Click <strong>+ Add URL</strong> or start a download in your browser to sync it here.
+              <p className="text-xs text-[var(--neu-text-muted)] max-w-sm leading-relaxed">
+                Add a URL directly or start any download in Chrome, Edge, or Brave to sync it here.
+              </p>
+              <button
+                type="button"
+                onClick={() => setModalOpen(true)}
+                className="neu-btn-primary mt-1 flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add URL
+              </button>
             </div>
           ) : (
             filteredItems.map((item) => {
@@ -572,7 +586,7 @@ export function App() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 text-[13px] font-semibold">
                       <span className="truncate">{item.fileName}</span>
-                      <span className="text-xs font-normal text-[var(--neu-text-muted)] shrink-0">
+                      <span className="font-mono-num text-xs font-normal text-[var(--neu-text-muted)] shrink-0">
                         | {formatBytes(item.downloadedBytes)} / {formatBytes(item.totalBytes)}
                       </span>
                     </div>
@@ -628,7 +642,7 @@ export function App() {
                 ) : (
                   <div className="flex items-center gap-3 shrink-0">
                     {item.status === "downloading" && (
-                      <span className="text-xs font-medium text-[var(--neu-text-muted)]">
+                      <span className="font-mono-num text-xs font-medium text-[var(--neu-text-muted)]">
                         {(item.speedBytesPerSec / 1_000_000).toFixed(1)} MB/s | {item.etaSeconds}s
                       </span>
                     )}
