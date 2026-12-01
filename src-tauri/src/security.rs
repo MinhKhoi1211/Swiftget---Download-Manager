@@ -1,0 +1,127 @@
+use serde::Serialize;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VirusScanResult {
+    pub status: String, // "clean" | "infected" | "unavailable" | "error"
+    pub detail: String,
+}
+
+/// Runs Windows Defender targeted file scan (`MpCmdRun.exe -Scan -ScanType 3 -File <path>`).
+pub fn scan_file_with_defender(file_path: &str) -> VirusScanResult {
+    let path = Path::new(file_path);
+    if !path.exists() {
+        return VirusScanResult {
+            status: "error".into(),
+            detail: format!("File not found: {file_path}"),
+        };
+    }
+
+    let defender_candidates = [
+        r"C:\Program Files\Windows Defender\MpCmdRun.exe",
+        r"C:\ProgramData\Microsoft\Windows Defender\Platform",
+    ];
+
+    let mut exe_path: Option<PathBuf> = None;
+    if Path::new(defender_candidates[0]).exists() {
+        exe_path = Some(PathBuf::from(defender_candidates[0]));
+    } else if let Ok(entries) = std::fs::read_dir(defender_candidates[1]) {
+        for entry in entries.flatten() {
+            let candidate = entry.path().join("MpCmdRun.exe");
+            if candidate.exists() {
+                exe_path = Some(candidate);
+            }
+        }
+    }
+
+    let Some(mp_cmd) = exe_path else {
+        return VirusScanResult {
+            status: "unavailable".into(),
+            detail: "Windows Defender MpCmdRun.exe not found on this system.".into(),
+        };
+    };
+
+    match Command::new(mp_cmd)
+        .args(["-Scan", "-ScanType", "3", "-File", file_path])
+        .output()
+    {
+        Ok(out) => {
+            let code = out.status.code().unwrap_or(-1);
+            let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            if code == 0 {
+                VirusScanResult {
+                    status: "clean".into(),
+                    detail: "Windows Defender: No threats found.".into(),
+                }
+            } else if code == 2 {
+                VirusScanResult {
+                    status: "infected".into(),
+                    detail: if stdout.is_empty() {
+                        "Threat detected by Windows Defender!".into()
+                    } else {
+                        stdout
+                    },
+                }
+            } else {
+                VirusScanResult {
+                    status: "error".into(),
+                    detail: format!("Scan exited with code {code}: {stdout}"),
+                }
+            }
+        }
+        Err(e) => VirusScanResult {
+            status: "error".into(),
+            detail: e.to_string(),
+        },
+    }
+}
+
+#[cfg(windows)]
+pub fn free_disk_bytes(path: &Path) -> Option<u64> {
+    use std::os::windows::ffi::OsStrExt;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetDiskFreeSpaceExW(
+            lpDirectoryName: *const u16,
+            lpFreeBytesAvailableToCaller: *mut u64,
+            lpTotalNumberOfBytes: *mut u64,
+            lpTotalNumberOfFreeBytes: *mut u64,
+        ) -> i32;
+    }
+
+    let dir = if path.is_dir() {
+        path
+    } else {
+        path.parent().unwrap_or_else(|| Path::new("C:\\"))
+    };
+    let wide: Vec<u16> = dir
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
+
+    let mut free_avail: u64 = 0;
+    let mut total: u64 = 0;
+    let mut total_free: u64 = 0;
+    let ok = unsafe {
+        GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut free_avail,
+            &mut total,
+            &mut total_free,
+        )
+    };
+    if ok != 0 {
+        Some(free_avail)
+    } else {
+        None
+    }
+}
+
+#[cfg(not(windows))]
+pub fn free_disk_bytes(_path: &Path) -> Option<u64> {
+    None
+}

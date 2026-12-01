@@ -10,6 +10,8 @@ import {
   X,
   Moon,
   Sun,
+  ShieldCheck,
+  HardDrive,
 } from "lucide-react";
 import swiftgetLogo from "./assets/icons/swiftget-logo.svg";
 import { DownloadCategory, DownloadItem } from "./types";
@@ -93,6 +95,16 @@ export function App() {
   const [search, setSearch] = useState("");
   const [turboMode, setTurboMode] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [lowDiskPrompt, setLowDiskPrompt] = useState<{
+    id: string;
+    url: string;
+    fileName: string;
+    currentFolder: string;
+    neededBytes: number;
+    availableBytes: number;
+    segments: number;
+  } | null>(null);
+  const [switchFolder, setSwitchFolder] = useState("D:\\Downloads");
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try {
       return localStorage.getItem("swiftget-theme") === "dark" ? "dark" : "light";
@@ -114,6 +126,8 @@ export function App() {
     if (!("__TAURI_INTERNALS__" in window)) return;
     let unlistenBrowser: (() => void) | undefined;
     let unlistenProgress: (() => void) | undefined;
+    let unlistenHistory: (() => void) | undefined;
+    let unlistenLowDisk: (() => void) | undefined;
 
     (async () => {
       const { listen } = await import("@tauri-apps/api/event");
@@ -145,6 +159,69 @@ export function App() {
           ...prev,
         ]);
         setSelectedId(p.id);
+      });
+
+      unlistenHistory = await listen<{
+        id: string;
+        fileName: string;
+        targetPath: string;
+        url: string;
+        receivedBytes: number;
+        totalBytes: number;
+        status: "downloading" | "completed" | "failed";
+      }>("browser-history-sync", (event) => {
+        const p = event.payload;
+        setItems((prev) => {
+          const exists = prev.some((i) => i.id === p.id);
+          if (exists) {
+            return prev.map((i) =>
+              i.id === p.id
+                ? {
+                    ...i,
+                    filePath: p.targetPath,
+                    downloadedBytes: p.receivedBytes,
+                    totalBytes: p.totalBytes || i.totalBytes,
+                    status: p.status,
+                  }
+                : i
+            );
+          }
+          return [
+            {
+              id: p.id,
+              fileName: p.fileName,
+              url: p.url,
+              filePath: p.targetPath,
+              category: guessCategory(p.fileName),
+              totalBytes: p.totalBytes,
+              downloadedBytes: p.receivedBytes,
+              speedBytesPerSec: 0,
+              status: p.status,
+              etaSeconds: p.status === "completed" ? 0 : null,
+              segments: Array.from({ length: 8 }, (_, id) => ({
+                id,
+                progress: p.status === "completed" ? 100 : 0,
+                active: p.status === "downloading",
+              })),
+            },
+            ...prev,
+          ];
+        });
+      });
+
+      unlistenLowDisk = await listen<{
+        id: string;
+        url: string;
+        fileName: string;
+        currentFolder: string;
+        neededBytes: number;
+        availableBytes: number;
+        segments: number;
+      }>("low-disk-space", (event) => {
+        setLowDiskPrompt(event.payload);
+        setItems((prev) =>
+          prev.map((i) => (i.id === event.payload.id ? { ...i, status: "paused" } : i))
+        );
       });
 
       unlistenProgress = await listen<{
@@ -180,6 +257,8 @@ export function App() {
     return () => {
       unlistenBrowser?.();
       unlistenProgress?.();
+      unlistenHistory?.();
+      unlistenLowDisk?.();
     };
   }, []);
 
@@ -255,6 +334,55 @@ export function App() {
   const deleteSelected = () => {
     if (!selectedItem) return;
     setItems((prev) => prev.filter((i) => i.id !== selectedItem.id));
+  };
+
+  const scanFileVirus = async (item: DownloadItem) => {
+    setItems((prev) =>
+      prev.map((i) => (i.id === item.id ? { ...i, virusStatus: "scanning" } : i))
+    );
+    if ("__TAURI_INTERNALS__" in window && item.filePath) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      const res = await invoke<{ status: "clean" | "infected" | "error"; detail: string }>(
+        "scan_file_virus",
+        { filePath: item.filePath }
+      );
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === item.id
+            ? { ...i, virusStatus: res.status, virusDetail: res.detail }
+            : i
+        )
+      );
+      return;
+    }
+    setTimeout(() => {
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === item.id
+            ? { ...i, virusStatus: "clean", virusDetail: "No threats found." }
+            : i
+        )
+      );
+    }, 600);
+  };
+
+  const handleSwitchDriveConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lowDiskPrompt) return;
+    const { id, url, segments } = lowDiskPrompt;
+    setLowDiskPrompt(null);
+    setItems((prev) =>
+      prev.map((i) => (i.id === id ? { ...i, status: "downloading" } : i))
+    );
+    if ("__TAURI_INTERNALS__" in window) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      invoke("start_download", {
+        id,
+        url,
+        segments,
+        targetDir: switchFolder,
+      }).catch(console.error);
+    }
   };
 
   const handleWindowAction = async (action: "minimize" | "maximize" | "close") => {
@@ -507,6 +635,30 @@ export function App() {
 
                 {item.status === "completed" ? (
                   <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        scanFileVirus(item);
+                      }}
+                      title={item.virusDetail || "Scan file with Windows Defender"}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold flex items-center gap-1 transition ${
+                        item.virusStatus === "infected"
+                          ? "bg-[#9E2A2B] text-[#FFF3B0]"
+                          : item.virusStatus === "clean"
+                            ? "bg-[#335C67]/20 text-[#335C67]"
+                            : "neu-raised-sm text-[var(--neu-text)]"
+                      }`}
+                    >
+                      <ShieldCheck className="w-3 h-3" />
+                      {item.virusStatus === "scanning"
+                        ? "Scanning..."
+                        : item.virusStatus === "clean"
+                          ? "Clean"
+                          : item.virusStatus === "infected"
+                            ? "Threat!"
+                            : "Scan"}
+                    </button>
                     <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-[#335C67] text-[#FFF3B0]">
                       Done
                     </span>
@@ -571,6 +723,47 @@ export function App() {
       </main>
 
       <AddUrlModal open={modalOpen} onClose={() => setModalOpen(false)} onAdd={handleAddUrl} />
+
+      {lowDiskPrompt && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#540B0E]/30 backdrop-blur-xs p-4">
+          <form
+            onSubmit={handleSwitchDriveConfirm}
+            className="neu-shell w-full max-w-md rounded-2xl p-5 text-[var(--neu-text)] space-y-4"
+          >
+            <div className="flex items-center gap-2 text-base font-bold text-[#9E2A2B]">
+              <HardDrive className="w-5 h-5" />
+              Low Disk Space
+            </div>
+            <p className="text-xs text-[var(--neu-text-muted)]">
+              Not enough space in <strong>{lowDiskPrompt.currentFolder}</strong> for{" "}
+              <strong>{lowDiskPrompt.fileName}</strong> ({formatBytes(lowDiskPrompt.neededBytes)} needed,{" "}
+              {formatBytes(lowDiskPrompt.availableBytes)} free). Choose another drive or folder:
+            </p>
+            <input
+              type="text"
+              required
+              value={switchFolder}
+              onChange={(e) => setSwitchFolder(e.target.value)}
+              className="neu-inset w-full rounded-xl px-3 py-2 text-xs text-[var(--neu-text)] focus:outline-none"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setLowDiskPrompt(null)}
+                className="neu-raised-sm px-4 py-1.5 rounded-xl text-xs font-semibold"
+              >
+                Keep Paused
+              </button>
+              <button
+                type="submit"
+                className="neu-btn-primary px-4 py-1.5 rounded-xl text-xs font-semibold"
+              >
+                Switch &amp; Resume
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

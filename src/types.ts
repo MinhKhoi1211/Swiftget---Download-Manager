@@ -12,6 +12,7 @@ export interface DownloadItem {
   id: string;
   fileName: string;
   url: string;
+  filePath?: string;
   category: DownloadCategory;
   totalBytes: number;
   downloadedBytes: number;
@@ -19,4 +20,6 @@ export interface DownloadItem {
   status: DownloadStatus;
   segments: SegmentProgress[];
   etaSeconds: number | null;
+  virusStatus?: "idle" | "scanning" | "clean" | "infected" | "error";
+  virusDetail?: string;
 }

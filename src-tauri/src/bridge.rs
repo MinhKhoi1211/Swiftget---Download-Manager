@@ -125,6 +125,7 @@ pub fn spawn_bridge_server(app: AppHandle) {
                                     id,
                                     dl_url,
                                     segments,
+                                    None,
                                 )
                                 .await
                                 {
