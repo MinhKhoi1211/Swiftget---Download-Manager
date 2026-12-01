@@ -688,25 +688,33 @@ export function App() {
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto px-5 space-y-2.5 pb-1">
           {filteredItems.length === 0 ? (
-            <div className="neu-raised rounded-[14px] px-6 py-8 flex flex-col items-center justify-center text-center gap-2.5">
-              <div className="neu-inset w-11 h-11 rounded-[14px] flex items-center justify-center text-[#335C67]">
-                <FolderDown className="w-5 h-5" />
+            filter === "failed" ? (
+              <div className="neu-raised rounded-[14px] px-6 py-10 flex items-center justify-center text-center">
+                <span className="text-sm font-semibold text-[var(--neu-text-muted)]">
+                  Nothing is here
+                </span>
               </div>
-              <div className="text-sm font-semibold text-[var(--neu-text)]">
-                No active downloads on this device
+            ) : (
+              <div className="neu-raised rounded-[14px] px-6 py-8 flex flex-col items-center justify-center text-center gap-2.5">
+                <div className="neu-inset w-11 h-11 rounded-[14px] flex items-center justify-center text-[#335C67]">
+                  <FolderDown className="w-5 h-5" />
+                </div>
+                <div className="text-sm font-semibold text-[var(--neu-text)]">
+                  No active downloads on this device
+                </div>
+                <p className="text-xs text-[var(--neu-text-muted)] max-w-sm leading-relaxed">
+                  Add a URL directly or start any download in Chrome, Edge, or Brave to sync it here.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(true)}
+                  className="neu-btn-primary mt-1 flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add URL
+                </button>
               </div>
-              <p className="text-xs text-[var(--neu-text-muted)] max-w-sm leading-relaxed">
-                Add a URL directly or start any download in Chrome, Edge, or Brave to sync it here.
-              </p>
-              <button
-                type="button"
-                onClick={() => setModalOpen(true)}
-                className="neu-btn-primary mt-1 flex items-center gap-1.5 px-4 py-1.5 text-xs font-semibold"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                Add URL
-              </button>
-            </div>
+            )
           ) : (
             filteredItems.map((item) => {
             const pct =
