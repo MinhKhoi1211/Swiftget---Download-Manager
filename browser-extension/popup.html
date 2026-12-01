@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>SwiftGet Connector</title>
+    <style>
+      body {
+        width: 260px;
+        margin: 0;
+        padding: 14px;
+        font-family: "Segoe UI", system-ui, sans-serif;
+        background: #f6efe0;
+        color: #540b0e;
+      }
+      .card {
+        background: #faf5e6;
+        border-radius: 14px;
+        padding: 12px;
+        box-shadow: -4px -4px 10px #fffdf6, 4px 4px 10px #dfd5be;
+        border: 1px solid rgba(84, 11, 14, 0.1);
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 10px;
+        font-size: 12px;
+      }
+      .badge {
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+      }
+      .online { background: #335c67; color: #fff3b0; }
+      .offline { background: #9e2a2b; color: #fff3b0; }
+      h1 { font-size: 15px; margin: 0; }
+      input[type="checkbox"] { accent-color: #e09f3e; width: 16px; height: 16px; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <h1>SwiftGet</h1>
+        <span id="status" class="badge offline">Checking...</span>
+      </div>
+      <div class="row">
+        <label for="toggle">Intercept downloads</label>
+        <input id="toggle" type="checkbox" checked />
+      </div>
+      <div class="row">
+        <span>Synced downloads</span>
+        <strong id="count">0</strong>
+      </div>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -110,6 +110,79 @@ export function App() {
     }
   }, [theme]);
 
+  useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window)) return;
+    let unlistenBrowser: (() => void) | undefined;
+    let unlistenProgress: (() => void) | undefined;
+
+    (async () => {
+      const { listen } = await import("@tauri-apps/api/event");
+      unlistenBrowser = await listen<{
+        id: string;
+        url: string;
+        fileName: string;
+        totalBytes: number;
+        segments: number;
+      }>("browser-download", (event) => {
+        const p = event.payload;
+        setItems((prev) => [
+          {
+            id: p.id,
+            fileName: p.fileName,
+            url: p.url,
+            category: guessCategory(p.fileName),
+            totalBytes: p.totalBytes,
+            downloadedBytes: 0,
+            speedBytesPerSec: 0,
+            status: "downloading",
+            etaSeconds: null,
+            segments: Array.from({ length: p.segments }, (_, id) => ({
+              id,
+              progress: 0,
+              active: true,
+            })),
+          },
+          ...prev,
+        ]);
+        setSelectedId(p.id);
+      });
+
+      unlistenProgress = await listen<{
+        id: string;
+        downloaded_bytes: number;
+        total_bytes: number;
+        segment_id: number;
+        segment_progress: number;
+      }>("download-progress", (event) => {
+        const p = event.payload;
+        setItems((prev) =>
+          prev.map((item) => {
+            if (item.id !== p.id) return item;
+            const total = p.total_bytes || item.totalBytes;
+            const done = total > 0 && p.downloaded_bytes >= total;
+            return {
+              ...item,
+              totalBytes: total,
+              downloadedBytes: p.downloaded_bytes,
+              status: done ? "completed" : "downloading",
+              etaSeconds: done ? 0 : item.etaSeconds,
+              segments: item.segments.map((seg) =>
+                seg.id === p.segment_id
+                  ? { ...seg, progress: p.segment_progress, active: !done }
+                  : { ...seg, active: !done && seg.active }
+              ),
+            };
+          })
+        );
+      });
+    })();
+
+    return () => {
+      unlistenBrowser?.();
+      unlistenProgress?.();
+    };
+  }, []);
+
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
       const matchesSearch = item.fileName.toLowerCase().includes(search.toLowerCase());
