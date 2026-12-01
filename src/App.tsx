@@ -20,6 +20,7 @@ import { Mascot } from "./components/Mascot";
 import { FileTypeIcon } from "./components/FileTypeIcon";
 import { ThroughputChart } from "./components/ThroughputChart";
 import { AddUrlModal } from "./components/AddUrlModal";
+import { ContextMenu } from "./components/ContextMenu";
 
 const INITIAL_ITEMS: DownloadItem[] = [];
 
@@ -58,6 +59,9 @@ export function App() {
   } | null>(null);
   const [switchFolder, setSwitchFolder] = useState("D:\\Downloads");
   const [clipboardUrl, setClipboardUrl] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: DownloadItem } | null>(null);
+  const [propertiesItem, setPropertiesItem] = useState<DownloadItem | null>(null);
+  const [checksumInfo, setChecksumInfo] = useState<{ fileName: string; sha256: string } | null>(null);
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     try {
       return localStorage.getItem("swiftget-theme") === "dark" ? "dark" : "light";
@@ -324,6 +328,88 @@ export function App() {
     if (!selectedItem) return;
     setItems((prev) => prev.filter((i) => i.id !== selectedItem.id));
   };
+
+  const openFileItem = async (item: DownloadItem) => {
+    if ("__TAURI_INTERNALS__" in window && item.filePath) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      invoke("open_file", { filePath: item.filePath }).catch(console.error);
+    }
+  };
+
+  const openFolderItem = async (item: DownloadItem) => {
+    if ("__TAURI_INTERNALS__" in window) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      invoke("open_folder", { filePath: item.filePath ?? "" }).catch(console.error);
+    }
+  };
+
+  const restartItem = (item: DownloadItem) => {
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === item.id
+          ? {
+              ...i,
+              downloadedBytes: 0,
+              status: "downloading",
+              segments: i.segments.map((s) => ({ ...s, progress: 0, active: true })),
+            }
+          : i
+      )
+    );
+    if ("__TAURI_INTERNALS__" in window && item.url) {
+      import("@tauri-apps/api/core").then(({ invoke }) => {
+        invoke("start_download", {
+          id: item.id,
+          url: item.url,
+          segments: item.segments.length || 8,
+        }).catch(console.error);
+      });
+    }
+  };
+
+  const showChecksumModal = async (item: DownloadItem) => {
+    if ("__TAURI_INTERNALS__" in window && item.filePath) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const hash = await invoke<string>("get_file_checksum", { filePath: item.filePath });
+        setChecksumInfo({ fileName: item.fileName, sha256: hash });
+        return;
+      } catch (err) {
+        setChecksumInfo({ fileName: item.fileName, sha256: String(err) });
+        return;
+      }
+    }
+    setChecksumInfo({
+      fileName: item.fileName,
+      sha256: "Run in SwiftGet .exe on a completed local file to compute SHA-256.",
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!selectedItem) return;
+      if (e.key === "Delete") {
+        setItems((prev) => prev.filter((i) => i.id !== selectedItem.id));
+      } else if (e.ctrlKey && e.key.toLowerCase() === "o") {
+        e.preventDefault();
+        openFileItem(selectedItem);
+      } else if (e.ctrlKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        openFolderItem(selectedItem);
+      } else if (e.ctrlKey && e.key.toLowerCase() === "r") {
+        e.preventDefault();
+        toggleSelectedPause(false);
+      } else if (e.ctrlKey && e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        toggleSelectedPause(true);
+      } else if (e.ctrlKey && e.key.toLowerCase() === "i") {
+        e.preventDefault();
+        setPropertiesItem(selectedItem);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedItem]);
 
   const scanFileVirus = async (item: DownloadItem) => {
     setItems((prev) =>
@@ -609,6 +695,11 @@ export function App() {
               <div
                 key={item.id}
                 onClick={() => setSelectedId(item.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  setSelectedId(item.id);
+                  setContextMenu({ x: e.clientX, y: e.clientY, item });
+                }}
                 className={`rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 cursor-pointer transition ${
                   isSelected ? "neu-card-selected" : "neu-raised-sm hover:brightness-[1.01]"
                 }`}
@@ -739,6 +830,112 @@ export function App() {
         onAdd={handleAddUrl}
         onAddTorrentFile={handleAddTorrentFile}
       />
+
+      {contextMenu && (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          item={contextMenu.item}
+          onClose={() => setContextMenu(null)}
+          onOpen={openFileItem}
+          onOpenFolder={openFolderItem}
+          onResume={(it) => {
+            setSelectedId(it.id);
+            setItems((prev) =>
+              prev.map((i) => (i.id === it.id ? { ...i, status: "downloading" } : i))
+            );
+          }}
+          onPause={(it) => {
+            setSelectedId(it.id);
+            setItems((prev) =>
+              prev.map((i) => (i.id === it.id ? { ...i, status: "paused" } : i))
+            );
+          }}
+          onDelete={(it) => setItems((prev) => prev.filter((i) => i.id !== it.id))}
+          onRestart={restartItem}
+          onMoveCategory={(it, category) =>
+            setItems((prev) => prev.map((i) => (i.id === it.id ? { ...i, category } : i)))
+          }
+          onCopyUrl={(it) => navigator.clipboard?.writeText(it.url)}
+          onCopyPath={(it) => navigator.clipboard?.writeText(it.filePath || it.fileName)}
+          onScanVirus={scanFileVirus}
+          onChecksum={showChecksumModal}
+          onProperties={(it) => setPropertiesItem(it)}
+        />
+      )}
+
+      {checksumInfo && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#540B0E]/25 backdrop-blur-xs p-4">
+          <div className="neu-shell w-full max-w-md rounded-2xl p-5 text-[var(--neu-text)] space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">SHA-256 Checksum</h3>
+              <button
+                type="button"
+                onClick={() => setChecksumInfo(null)}
+                className="neu-raised-sm p-1 rounded-lg"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="text-xs font-semibold truncate">{checksumInfo.fileName}</div>
+            <div className="neu-inset rounded-xl p-3 font-mono-num text-[11px] break-all select-all">
+              {checksumInfo.sha256}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(checksumInfo.sha256)}
+                className="neu-raised-sm px-3 py-1.5 rounded-xl text-xs font-semibold"
+              >
+                Copy Hash
+              </button>
+              <button
+                type="button"
+                onClick={() => setChecksumInfo(null)}
+                className="neu-btn-primary px-4 py-1.5 rounded-xl text-xs font-semibold"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {propertiesItem && (
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#540B0E]/25 backdrop-blur-xs p-4">
+          <div className="neu-shell w-full max-w-md rounded-2xl p-5 text-[var(--neu-text)] space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">Download Properties</h3>
+              <button
+                type="button"
+                onClick={() => setPropertiesItem(null)}
+                className="neu-raised-sm p-1 rounded-lg"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="space-y-2 text-xs">
+              <div><span className="text-[var(--neu-text-muted)]">File:</span> <strong>{propertiesItem.fileName}</strong></div>
+              <div className="break-all"><span className="text-[var(--neu-text-muted)]">URL:</span> <span className="font-mono-num">{propertiesItem.url}</span></div>
+              {propertiesItem.filePath && (
+                <div className="break-all"><span className="text-[var(--neu-text-muted)]">Saved to:</span> <span className="font-mono-num">{propertiesItem.filePath}</span></div>
+              )}
+              <div><span className="text-[var(--neu-text-muted)]">Size:</span> <span className="font-mono-num">{formatBytes(propertiesItem.downloadedBytes)} / {formatBytes(propertiesItem.totalBytes)}</span></div>
+              <div><span className="text-[var(--neu-text-muted)]">Category:</span> <span className="capitalize">{propertiesItem.category}</span></div>
+              <div><span className="text-[var(--neu-text-muted)]">Status:</span> <span className="capitalize">{propertiesItem.status}</span></div>
+            </div>
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => setPropertiesItem(null)}
+                className="neu-btn-primary px-4 py-1.5 rounded-xl text-xs font-semibold"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {clipboardUrl && (
         <div className="fixed bottom-5 right-5 z-[250] neu-shell rounded-2xl p-4 max-w-sm space-y-2.5 border border-[#E09F3E]">

@@ -146,3 +146,51 @@ pub fn register_magnet_handler() -> Result<(), String> {
     }
     Ok(())
 }
+
+pub fn open_file_in_os(file_path: &str) -> Result<(), String> {
+    if !Path::new(file_path).exists() {
+        return Err(format!("File not found: {file_path}"));
+    }
+    Command::new("cmd")
+        .args(["/C", "start", "", file_path])
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+pub fn open_folder_in_explorer(file_path: &str) -> Result<(), String> {
+    let p = Path::new(file_path);
+    if p.exists() {
+        Command::new("explorer")
+            .arg(format!("/select,{file_path}"))
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    } else if let Some(dir) = dirs::download_dir() {
+        Command::new("explorer")
+            .arg(dir)
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+pub fn compute_sha256(file_path: &str) -> Result<String, String> {
+    if !Path::new(file_path).exists() {
+        return Err(format!("File not found: {file_path}"));
+    }
+    let out = Command::new("certutil")
+        .args(["-hashfile", file_path, "SHA256"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        return Err("Failed to compute SHA-256 hash".into());
+    }
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    let hash_line = stdout
+        .lines()
+        .nth(1)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| "Could not parse SHA-256 output".to_string())?;
+    Ok(hash_line)
+}

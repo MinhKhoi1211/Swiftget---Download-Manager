@@ -45,6 +45,23 @@ async fn scan_file_virus(file_path: String) -> security::VirusScanResult {
         })
 }
 
+#[tauri::command]
+fn open_file(file_path: String) -> Result<(), String> {
+    security::open_file_in_os(&file_path)
+}
+
+#[tauri::command]
+fn open_folder(file_path: String) -> Result<(), String> {
+    security::open_folder_in_explorer(&file_path)
+}
+
+#[tauri::command]
+async fn get_file_checksum(file_path: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || security::compute_sha256(&file_path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -70,7 +87,10 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             start_download,
             start_torrent_file,
-            scan_file_virus
+            scan_file_virus,
+            open_file,
+            open_folder,
+            get_file_checksum
         ])
         .run(tauri::generate_context!())
         .expect("error while running SwiftGet");
