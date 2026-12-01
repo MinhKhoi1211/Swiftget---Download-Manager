@@ -4,6 +4,7 @@ mod bridge;
 mod browser_sync;
 mod downloader;
 mod security;
+mod torrent;
 
 #[tauri::command]
 async fn start_download(
@@ -13,7 +14,22 @@ async fn start_download(
     segments: usize,
     target_dir: Option<String>,
 ) -> Result<(), String> {
-    downloader::spawn_segmented_download(app, id, url, segments, target_dir).await
+    let lower = url.to_lowercase();
+    if lower.starts_with("magnet:") || lower.ends_with(".torrent") {
+        torrent::spawn_torrent_url(app, id, url, target_dir).await
+    } else {
+        downloader::spawn_segmented_download(app, id, url, segments, target_dir).await
+    }
+}
+
+#[tauri::command]
+async fn start_torrent_file(
+    app: tauri::AppHandle,
+    id: String,
+    bytes: Vec<u8>,
+    target_dir: Option<String>,
+) -> Result<(), String> {
+    torrent::spawn_torrent_bytes(app, id, bytes, target_dir).await
 }
 
 #[tauri::command]
@@ -34,7 +50,11 @@ fn main() {
             browser_sync::spawn_history_watcher(handle);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![start_download, scan_file_virus])
+        .invoke_handler(tauri::generate_handler![
+            start_download,
+            start_torrent_file,
+            scan_file_virus
+        ])
         .run(tauri::generate_context!())
         .expect("error while running SwiftGet");
 }

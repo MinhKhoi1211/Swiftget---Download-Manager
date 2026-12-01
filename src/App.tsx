@@ -245,7 +245,11 @@ export function App() {
           : "idle";
 
   const handleAddUrl = async (url: string, segCount: number) => {
-    const fileName = url.split("/").pop()?.split("?")[0] || "download.bin";
+    let fileName = url.split("/").pop()?.split("?")[0] || "download.bin";
+    if (url.toLowerCase().startsWith("magnet:")) {
+      const match = url.match(/[?&]dn=([^&]+)/i);
+      fileName = match ? decodeURIComponent(match[1].replace(/\+/g, " ")) : "torrent-download";
+    }
     const id = crypto.randomUUID();
     const newItem: DownloadItem = {
       id,
@@ -269,6 +273,33 @@ export function App() {
     if ("__TAURI_INTERNALS__" in window) {
       const { invoke } = await import("@tauri-apps/api/core");
       invoke("start_download", { id, url, segments: segCount }).catch(console.error);
+    }
+  };
+
+  const handleAddTorrentFile = async (fileName: string, bytes: number[]) => {
+    const id = crypto.randomUUID();
+    const newItem: DownloadItem = {
+      id,
+      fileName: fileName.replace(/\.torrent$/i, ""),
+      url: fileName,
+      category: "archives",
+      totalBytes: 0,
+      downloadedBytes: 0,
+      speedBytesPerSec: 0,
+      status: "downloading",
+      etaSeconds: null,
+      segments: Array.from({ length: 8 }, (_, idx) => ({
+        id: idx,
+        progress: 0,
+        active: true,
+      })),
+    };
+    setItems((prev) => [newItem, ...prev]);
+    setSelectedId(id);
+
+    if ("__TAURI_INTERNALS__" in window) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      invoke("start_torrent_file", { id, bytes }).catch(console.error);
     }
   };
 
@@ -696,7 +727,12 @@ export function App() {
         </div>
       </main>
 
-      <AddUrlModal open={modalOpen} onClose={() => setModalOpen(false)} onAdd={handleAddUrl} />
+      <AddUrlModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onAdd={handleAddUrl}
+        onAddTorrentFile={handleAddTorrentFile}
+      />
 
       {lowDiskPrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#540B0E]/30 backdrop-blur-xs p-4">

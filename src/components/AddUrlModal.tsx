@@ -1,13 +1,19 @@
 import React, { useState } from "react";
-import { X, Link2, Layers } from "lucide-react";
+import { X, Link2, Layers, FileUp } from "lucide-react";
 
 interface AddUrlModalProps {
   open: boolean;
   onClose: () => void;
   onAdd: (url: string, segments: number) => void;
+  onAddTorrentFile?: (fileName: string, bytes: number[]) => void;
 }
 
-export const AddUrlModal: React.FC<AddUrlModalProps> = ({ open, onClose, onAdd }) => {
+export const AddUrlModal: React.FC<AddUrlModalProps> = ({
+  open,
+  onClose,
+  onAdd,
+  onAddTorrentFile,
+}) => {
   const [url, setUrl] = useState("");
   const [segments, setSegments] = useState(8);
 
@@ -15,14 +21,24 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({ open, onClose, onAdd }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!url.trim()) return;
-    onAdd(url.trim(), segments);
+    const trimmed = url.trim();
+    if (!trimmed) return;
+    onAdd(trimmed, segments);
     setUrl("");
     onClose();
   };
 
+  const handleTorrentFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onAddTorrentFile) return;
+    const buf = await file.arrayBuffer();
+    onAddTorrentFile(file.name, Array.from(new Uint8Array(buf)));
+    e.target.value = "";
+    onClose();
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#540B0E]/25 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#540B0E]/25 backdrop-blur-xs p-4">
       <form
         onSubmit={handleSubmit}
         className="neu-shell w-full max-w-md rounded-2xl p-5 text-[var(--neu-text)] space-y-4"
@@ -42,15 +58,17 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({ open, onClose, onAdd }
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[var(--neu-text-muted)]">Download URL (HTTP/HTTPS)</label>
+          <label className="text-xs font-medium text-[var(--neu-text-muted)]">
+            Download URL (HTTP / HTTPS / Magnet)
+          </label>
           <input
-            type="url"
+            type="text"
             required
             autoFocus
-            placeholder="https://example.com/file.zip"
+            placeholder="https://example.com/file.zip or magnet:?xt=urn:btih:..."
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            className="neu-inset w-full rounded-xl px-3 py-2 text-sm text-[var(--neu-text)] placeholder:text-[var(--neu-text-muted)] focus:outline-none focus:ring-2 focus:ring-[#E09F3E]"
+            className="neu-inset w-full rounded-xl px-3 py-2 text-sm text-[var(--neu-text)] placeholder:text-[var(--neu-text-muted)]/60 focus:outline-none focus:ring-2 focus:ring-[#E09F3E]"
           />
         </div>
 
@@ -72,20 +90,33 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({ open, onClose, onAdd }
           />
         </div>
 
-        <div className="flex justify-end gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="neu-raised-sm px-4 py-1.5 rounded-xl text-xs font-semibold text-[var(--neu-text)] hover:opacity-90 transition"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            className="neu-btn-primary px-4 py-1.5 rounded-xl text-xs font-semibold transition hover:brightness-105"
-          >
-            Start Download
-          </button>
+        <div className="flex items-center justify-between gap-2.5 pt-2">
+          <label className="neu-raised-sm px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer flex items-center gap-1.5">
+            <FileUp className="w-3.5 h-3.5 text-[#335C67]" />
+            Open .torrent
+            <input
+              type="file"
+              accept=".torrent"
+              onChange={handleTorrentFile}
+              className="hidden"
+            />
+          </label>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="neu-raised-sm px-4 py-1.5 rounded-xl text-xs font-semibold transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="neu-btn-primary px-4 py-1.5 rounded-xl text-xs font-semibold transition"
+            >
+              Start Download
+            </button>
+          </div>
         </div>
       </form>
     </div>
