@@ -194,3 +194,57 @@ pub fn compute_sha256(file_path: &str) -> Result<String, String> {
         .ok_or_else(|| "Could not parse SHA-256 output".to_string())?;
     Ok(hash_line)
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DefaultFolders {
+    pub downloads: String,
+    pub music: String,
+    pub videos: String,
+    pub documents: String,
+    pub desktop: String,
+}
+
+pub fn get_default_folders() -> DefaultFolders {
+    let dl = dirs::download_dir()
+        .unwrap_or_else(|| PathBuf::from(r"C:\Downloads"))
+        .to_string_lossy()
+        .to_string();
+    DefaultFolders {
+        downloads: dl.clone(),
+        music: dirs::audio_dir()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| dl.clone()),
+        videos: dirs::video_dir()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| dl.clone()),
+        documents: dirs::document_dir()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_else(|| dl.clone()),
+        desktop: dirs::desktop_dir()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or(dl),
+    }
+}
+
+pub fn pick_folder_dialog() -> Option<String> {
+    let script = r#"
+Add-Type -AssemblyName System.Windows.Forms
+$dlg = New-Object System.Windows.Forms.FolderBrowserDialog
+$dlg.Description = 'Choose where SwiftGet should save this file'
+$dlg.UseDescriptionForTitle = $true
+if ($dlg.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+    Write-Output $dlg.SelectedPath
+}
+"#;
+    let out = Command::new("powershell")
+        .args(["-NoProfile", "-STA", "-Command", script])
+        .output()
+        .ok()?;
+    let selected = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if selected.is_empty() {
+        None
+    } else {
+        Some(selected)
+    }
+}

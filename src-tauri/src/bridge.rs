@@ -3,8 +3,6 @@ use tauri::{AppHandle, Emitter};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
-use crate::downloader;
-
 #[derive(Debug, Deserialize, Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserDownloadPayload {
@@ -109,29 +107,13 @@ pub fn spawn_bridge_server(app: AppHandle) {
                             let _ = app_handle.emit(
                                 "browser-download",
                                 BrowserDownloadEvent {
-                                    id: id.clone(),
-                                    url: payload.url.clone(),
-                                    file_name: file_name.clone(),
+                                    id,
+                                    url: payload.url,
+                                    file_name,
                                     total_bytes,
                                     segments,
                                 },
                             );
-
-                            let dl_app = app_handle.clone();
-                            let dl_url = payload.url.clone();
-                            tauri::async_runtime::spawn(async move {
-                                if let Err(e) = downloader::spawn_segmented_download(
-                                    dl_app,
-                                    id,
-                                    dl_url,
-                                    segments,
-                                    None,
-                                )
-                                .await
-                                {
-                                    eprintln!("Segmented download error: {e}");
-                                }
-                            });
 
                             let ok_body = r#"{"accepted":true}"#;
                             let resp = format!(

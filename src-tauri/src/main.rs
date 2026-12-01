@@ -62,6 +62,19 @@ async fn get_file_checksum(file_path: String) -> Result<String, String> {
         .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+fn get_default_folders() -> security::DefaultFolders {
+    security::get_default_folders()
+}
+
+#[tauri::command]
+async fn pick_save_folder() -> Option<String> {
+    tokio::task::spawn_blocking(security::pick_folder_dialog)
+        .await
+        .ok()
+        .flatten()
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -90,7 +103,9 @@ fn main() {
             scan_file_virus,
             open_file,
             open_folder,
-            get_file_checksum
+            get_file_checksum,
+            get_default_folders,
+            pick_save_folder
         ])
         .run(tauri::generate_context!())
         .expect("error while running SwiftGet");

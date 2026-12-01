@@ -21,6 +21,11 @@ import { FileTypeIcon } from "./components/FileTypeIcon";
 import { ThroughputChart } from "./components/ThroughputChart";
 import { AddUrlModal } from "./components/AddUrlModal";
 import { ContextMenu } from "./components/ContextMenu";
+import {
+  SaveLocationModal,
+  DefaultFolders,
+  PendingDownload,
+} from "./components/SaveLocationModal";
 
 const INITIAL_ITEMS: DownloadItem[] = [];
 
@@ -59,6 +64,14 @@ export function App() {
   } | null>(null);
   const [switchFolder, setSwitchFolder] = useState("D:\\Downloads");
   const [clipboardUrl, setClipboardUrl] = useState<string | null>(null);
+  const [pendingSave, setPendingSave] = useState<PendingDownload | null>(null);
+  const [defaultFolders, setDefaultFolders] = useState<DefaultFolders>({
+    downloads: "C:\\Users\\Surface\\Downloads",
+    music: "C:\\Users\\Surface\\Music",
+    videos: "C:\\Users\\Surface\\Videos",
+    documents: "C:\\Users\\Surface\\Documents",
+    desktop: "C:\\Users\\Surface\\Desktop",
+  });
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: DownloadItem } | null>(null);
   const [propertiesItem, setPropertiesItem] = useState<DownloadItem | null>(null);
   const [checksumInfo, setChecksumInfo] = useState<{ fileName: string; sha256: string } | null>(null);
@@ -88,6 +101,12 @@ export function App() {
     let unlistenClipboard: (() => void) | undefined;
 
     (async () => {
+      if ("__TAURI_INTERNALS__" in window) {
+        const { invoke } = await import("@tauri-apps/api/core");
+        invoke<DefaultFolders>("get_default_folders")
+          .then(setDefaultFolders)
+          .catch(() => {});
+      }
       const { listen } = await import("@tauri-apps/api/event");
       unlistenClipboard = await listen<string>("clipboard-url-detected", (event) => {
         setClipboardUrl(event.payload);
@@ -100,26 +119,14 @@ export function App() {
         segments: number;
       }>("browser-download", (event) => {
         const p = event.payload;
-        setItems((prev) => [
-          {
-            id: p.id,
-            fileName: p.fileName,
-            url: p.url,
-            category: guessCategory(p.fileName),
-            totalBytes: p.totalBytes,
-            downloadedBytes: 0,
-            speedBytesPerSec: 0,
-            status: "downloading",
-            etaSeconds: null,
-            segments: Array.from({ length: p.segments }, (_, id) => ({
-              id,
-              progress: 0,
-              active: true,
-            })),
-          },
-          ...prev,
-        ]);
-        setSelectedId(p.id);
+        setPendingSave({
+          id: p.id,
+          url: p.url,
+          fileName: p.fileName,
+          category: guessCategory(p.fileName),
+          segments: p.segments,
+          totalBytes: p.totalBytes,
+        });
       });
 
       unlistenHistory = await listen<{
@@ -254,62 +261,78 @@ export function App() {
           ? "completed"
           : "idle";
 
-  const handleAddUrl = async (url: string, segCount: number) => {
+  const handleAddUrl = (url: string, segCount: number) => {
     let fileName = url.split("/").pop()?.split("?")[0] || "download.bin";
     if (url.toLowerCase().startsWith("magnet:")) {
       const match = url.match(/[?&]dn=([^&]+)/i);
       fileName = match ? decodeURIComponent(match[1].replace(/\+/g, " ")) : "torrent-download";
     }
-    const id = crypto.randomUUID();
-    const newItem: DownloadItem = {
-      id,
-      fileName,
+    setPendingSave({
+      id: crypto.randomUUID(),
       url,
+      fileName,
       category: guessCategory(fileName),
-      totalBytes: 850_000_000,
-      downloadedBytes: 0,
-      speedBytesPerSec: 36_500_000,
-      status: "downloading",
-      etaSeconds: 24,
-      segments: Array.from({ length: segCount }, (_, idx) => ({
-        id: idx,
-        progress: 0,
-        active: true,
-      })),
-    };
-    setItems((prev) => [newItem, ...prev]);
-    setSelectedId(id);
-
-    if ("__TAURI_INTERNALS__" in window) {
-      const { invoke } = await import("@tauri-apps/api/core");
-      invoke("start_download", { id, url, segments: segCount }).catch(console.error);
-    }
+      segments: segCount,
+      totalBytes: 0,
+    });
   };
 
-  const handleAddTorrentFile = async (fileName: string, bytes: number[]) => {
-    const id = crypto.randomUUID();
-    const newItem: DownloadItem = {
-      id,
-      fileName: fileName.replace(/\.torrent$/i, ""),
+  const handleAddTorrentFile = (fileName: string, bytes: number[]) => {
+    const cleanName = fileName.replace(/\.torrent$/i, "");
+    setPendingSave({
+      id: crypto.randomUUID(),
       url: fileName,
+      fileName: cleanName,
       category: "archives",
+      segments: 8,
       totalBytes: 0,
+      torrentBytes: bytes,
+    });
+  };
+
+  const confirmSaveDownload = async (
+    pending: PendingDownload,
+    category: DownloadCategory,
+    targetDir: string
+  ) => {
+    setPendingSave(null);
+    const sep = targetDir.endsWith("\\") || targetDir.endsWith("/") ? "" : "\\";
+    const newItem: DownloadItem = {
+      id: pending.id,
+      fileName: pending.fileName,
+      url: pending.url,
+      filePath: `${targetDir}${sep}${pending.fileName}`,
+      category,
+      totalBytes: pending.totalBytes,
       downloadedBytes: 0,
       speedBytesPerSec: 0,
       status: "downloading",
       etaSeconds: null,
-      segments: Array.from({ length: 8 }, (_, idx) => ({
+      segments: Array.from({ length: pending.segments }, (_, idx) => ({
         id: idx,
         progress: 0,
         active: true,
       })),
     };
     setItems((prev) => [newItem, ...prev]);
-    setSelectedId(id);
+    setSelectedId(pending.id);
 
     if ("__TAURI_INTERNALS__" in window) {
       const { invoke } = await import("@tauri-apps/api/core");
-      invoke("start_torrent_file", { id, bytes }).catch(console.error);
+      if (pending.torrentBytes) {
+        invoke("start_torrent_file", {
+          id: pending.id,
+          bytes: pending.torrentBytes,
+          targetDir,
+        }).catch(console.error);
+      } else {
+        invoke("start_download", {
+          id: pending.id,
+          url: pending.url,
+          segments: pending.segments,
+          targetDir,
+        }).catch(console.error);
+      }
     }
   };
 
@@ -833,6 +856,13 @@ export function App() {
         onClose={() => setModalOpen(false)}
         onAdd={handleAddUrl}
         onAddTorrentFile={handleAddTorrentFile}
+      />
+
+      <SaveLocationModal
+        pending={pendingSave}
+        folders={defaultFolders}
+        onCancel={() => setPendingSave(null)}
+        onConfirm={confirmSaveDownload}
       />
 
       {contextMenu && (
