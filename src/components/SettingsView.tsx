@@ -50,12 +50,12 @@ const ToggleSwitch: React.FC<{ checked: boolean; onChange: (next: boolean) => vo
     aria-checked={checked}
     aria-label={label}
     onClick={() => onChange(!checked)}
-    className="w-11 h-6 rounded-full p-0.5 transition shadow-inner border border-[var(--neu-divider)] shrink-0 cursor-pointer"
+    className="w-11 h-6 rounded-full inline-flex items-center px-0.5 transition shadow-inner border border-[var(--neu-divider)] shrink-0 cursor-pointer"
     style={{ backgroundColor: checked ? "#E09F3E" : "var(--neu-track-off)" }}
   >
     <span
-      className={`block w-5 h-5 rounded-full bg-[#FFFDF7] shadow transition-transform duration-200 ${
-        checked ? "translate-x-5" : "translate-x-0"
+      className={`block w-4 h-4 rounded-full bg-[#FFFDF7] shadow transition-transform duration-200 ${
+        checked ? "translate-x-5" : "translate-x-0.5"
       }`}
     />
   </button>

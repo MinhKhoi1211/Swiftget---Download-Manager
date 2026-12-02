@@ -772,12 +772,12 @@ export function App() {
             >
               <span>Turbo Mode</span>
               <span
-                className="w-10 h-5 rounded-full p-0.5 transition shadow-inner border border-[var(--neu-divider)]"
+                className="w-10 h-5 rounded-full inline-flex items-center px-0.5 transition shadow-inner border border-[var(--neu-divider)]"
                 style={{ backgroundColor: turboMode ? "#E09F3E" : "var(--neu-track-off)" }}
               >
                 <span
                   className={`block w-4 h-4 rounded-full bg-[#FFFDF7] shadow transition-transform ${
-                    turboMode ? "translate-x-5" : "translate-x-0"
+                    turboMode ? "translate-x-4" : "translate-x-0"
                   }`}
                 />
               </span>
