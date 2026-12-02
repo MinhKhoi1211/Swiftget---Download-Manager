@@ -16,9 +16,14 @@ fn is_downloadable_url(text: &str) -> bool {
     let path = lower.split('?').next().unwrap_or("");
     let exts = [
         ".zip", ".rar", ".7z", ".tar", ".gz", ".xz", ".iso", ".img", ".exe", ".msi", ".apk",
-        ".dmg", ".mp4", ".mkv", ".mov", ".webm", ".mp3", ".flac", ".wav", ".pdf", ".torrent",
+        ".dmg", ".mp4", ".mkv", ".mov", ".webm", ".mp3", ".flac", ".wav", ".aac", ".pdf",
+        ".docx", ".xlsx", ".pptx", ".csv", ".jpg", ".jpeg", ".png", ".webp", ".bin", ".torrent",
     ];
     exts.iter().any(|ext| path.ends_with(ext))
+        || lower.contains("download=")
+        || lower.contains("export=download")
+        || lower.contains("dl=1")
+        || path.contains("/download/")
 }
 
 #[cfg(windows)]
@@ -74,7 +79,9 @@ fn read_clipboard_text() -> Option<String> {
 
 pub fn spawn_clipboard_watcher(app: AppHandle) {
     tauri::async_runtime::spawn(async move {
-        let mut last_seen = read_clipboard_text().unwrap_or_default();
+        // Wait briefly for the UI event listener to mount, then check current clipboard too
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        let mut last_seen = String::new();
 
         loop {
             tokio::time::sleep(Duration::from_millis(850)).await;

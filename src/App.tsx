@@ -63,6 +63,27 @@ function guessCategory(fileName: string): DownloadCategory {
   return "programs";
 }
 
+function isDownloadableClipboardUrl(text: string): boolean {
+  const trimmed = text.trim();
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith("magnet:?xt=")) return true;
+  if (!(lower.startsWith("http://") || lower.startsWith("https://"))) return false;
+  if (trimmed.includes("\n") || trimmed.includes(" ")) return false;
+  const path = lower.split("?")[0] || "";
+  const exts = [
+    ".zip", ".rar", ".7z", ".tar", ".gz", ".xz", ".iso", ".img", ".exe", ".msi", ".apk",
+    ".dmg", ".mp4", ".mkv", ".mov", ".webm", ".mp3", ".flac", ".wav", ".aac", ".pdf",
+    ".docx", ".xlsx", ".pptx", ".csv", ".jpg", ".jpeg", ".png", ".webp", ".bin", ".torrent",
+  ];
+  return (
+    exts.some((ext) => path.endsWith(ext)) ||
+    lower.includes("download=") ||
+    lower.includes("export=download") ||
+    lower.includes("dl=1") ||
+    path.includes("/download/")
+  );
+}
+
 export function App() {
   const [items, setItems] = useState<DownloadItem[]>(INITIAL_ITEMS);
   const [selectedId, setSelectedId] = useState<string>("1");
@@ -529,6 +550,26 @@ export function App() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedItem]);
+
+  useEffect(() => {
+    if ("__TAURI_INTERNALS__" in window) return;
+    let lastChecked = "";
+    const checkWebClipboard = async () => {
+      if (!settingsRef.current.autoCatchClipboard) return;
+      try {
+        const text = (await navigator.clipboard?.readText())?.trim() || "";
+        if (!text || text === lastChecked) return;
+        lastChecked = text;
+        if (isDownloadableClipboardUrl(text)) {
+          setClipboardUrl(text);
+        }
+      } catch {
+        // clipboard permission not granted in browser preview
+      }
+    };
+    window.addEventListener("focus", checkWebClipboard);
+    return () => window.removeEventListener("focus", checkWebClipboard);
+  }, []);
 
   const scanFileVirus = async (item: DownloadItem) => {
     setItems((prev) =>
