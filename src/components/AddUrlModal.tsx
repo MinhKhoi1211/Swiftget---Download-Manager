@@ -38,7 +38,7 @@ export const AddUrlModal: React.FC<AddUrlModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#540B0E]/25 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#12161B]/35 backdrop-blur-xs p-4">
       <form
         onSubmit={handleSubmit}
         className="neu-shell w-full max-w-md rounded-2xl p-5 text-[var(--neu-text)] space-y-4"

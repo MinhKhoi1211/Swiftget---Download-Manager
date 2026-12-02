@@ -1053,7 +1053,7 @@ export function App() {
       )}
 
       {checksumInfo && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#540B0E]/25 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#12161B]/35 backdrop-blur-xs p-4">
           <div className="neu-shell w-full max-w-md rounded-2xl p-5 text-[var(--neu-text)] space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold">SHA-256 Checksum</h3>
@@ -1090,7 +1090,7 @@ export function App() {
       )}
 
       {propertiesItem && (
-        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#540B0E]/25 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#12161B]/35 backdrop-blur-xs p-4">
           <div className="neu-shell w-full max-w-md rounded-2xl p-5 text-[var(--neu-text)] space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold">Download Properties</h3>
@@ -1157,7 +1157,7 @@ export function App() {
       )}
 
       {lowDiskPrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#540B0E]/30 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#12161B]/40 backdrop-blur-xs p-4">
           <form
             onSubmit={handleSwitchDriveConfirm}
             className="neu-shell w-full max-w-md rounded-2xl p-5 text-[var(--neu-text)] space-y-4"

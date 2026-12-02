@@ -74,7 +74,7 @@ export const SaveLocationModal: React.FC<SaveLocationModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#540B0E]/25 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-[300] flex items-center justify-center bg-[#12161B]/35 backdrop-blur-xs p-4">
       <form
         onSubmit={(e) => {
           e.preventDefault();
