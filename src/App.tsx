@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   Play,
@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   HardDrive,
   FolderDown,
+  Settings as SettingsIcon,
 } from "lucide-react";
 import swiftgetLogo from "./assets/icons/swiftget-logo.svg";
 import { DownloadCategory, DownloadItem } from "./types";
@@ -26,6 +27,11 @@ import {
   DefaultFolders,
   PendingDownload,
 } from "./components/SaveLocationModal";
+import {
+  SettingsView,
+  SwiftGetSettings,
+  DEFAULT_SETTINGS,
+} from "./components/SettingsView";
 
 const INITIAL_ITEMS: DownloadItem[] = [];
 
@@ -75,13 +81,35 @@ export function App() {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: DownloadItem } | null>(null);
   const [propertiesItem, setPropertiesItem] = useState<DownloadItem | null>(null);
   const [checksumInfo, setChecksumInfo] = useState<{ fileName: string; sha256: string } | null>(null);
-  const [theme, setTheme] = useState<"light" | "dark">(() => {
+  const [settings, setSettings] = useState<SwiftGetSettings>(() => {
     try {
-      return localStorage.getItem("swiftget-theme") === "dark" ? "dark" : "light";
+      const raw = localStorage.getItem("swiftget-settings");
+      const savedTheme = localStorage.getItem("swiftget-theme");
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<SwiftGetSettings>;
+        return {
+          ...DEFAULT_SETTINGS,
+          ...parsed,
+          theme:
+            parsed.theme === "dark" || parsed.theme === "light"
+              ? parsed.theme
+              : savedTheme === "dark"
+                ? "dark"
+                : "light",
+        };
+      }
+      return {
+        ...DEFAULT_SETTINGS,
+        theme: savedTheme === "dark" ? "dark" : "light",
+      };
     } catch {
-      return "light";
+      return DEFAULT_SETTINGS;
     }
   });
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const [theme, setTheme] = useState<"light" | "dark">(settings.theme);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -91,6 +119,25 @@ export function App() {
       // ignore storage errors
     }
   }, [theme]);
+
+  const saveSettings = (next: SwiftGetSettings) => {
+    setSettings(next);
+    setTheme(next.theme);
+    try {
+      localStorage.setItem("swiftget-settings", JSON.stringify(next));
+      localStorage.setItem("swiftget-theme", next.theme);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const resetSettings = () => {
+    const reset: SwiftGetSettings = {
+      ...DEFAULT_SETTINGS,
+      defaultDownloadFolder: defaultFolders.downloads || DEFAULT_SETTINGS.defaultDownloadFolder,
+    };
+    saveSettings(reset);
+  };
 
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;
@@ -104,11 +151,20 @@ export function App() {
       if ("__TAURI_INTERNALS__" in window) {
         const { invoke } = await import("@tauri-apps/api/core");
         invoke<DefaultFolders>("get_default_folders")
-          .then(setDefaultFolders)
+          .then((folders) => {
+            setDefaultFolders(folders);
+            setSettings((prev) =>
+              prev.defaultDownloadFolder === DEFAULT_SETTINGS.defaultDownloadFolder &&
+              folders.downloads
+                ? { ...prev, defaultDownloadFolder: folders.downloads }
+                : prev
+            );
+          })
           .catch(() => {});
       }
       const { listen } = await import("@tauri-apps/api/event");
       unlistenClipboard = await listen<string>("clipboard-url-detected", (event) => {
+        if (!settingsRef.current.autoCatchClipboard) return;
         setClipboardUrl(event.payload);
       });
       unlistenBrowser = await listen<{
@@ -119,14 +175,23 @@ export function App() {
         segments: number;
       }>("browser-download", (event) => {
         const p = event.payload;
-        setPendingSave({
+        const pending: PendingDownload = {
           id: p.id,
           url: p.url,
           fileName: p.fileName,
           category: guessCategory(p.fileName),
-          segments: p.segments,
+          segments: p.segments || settingsRef.current.defaultSegments,
           totalBytes: p.totalBytes,
-        });
+        };
+        if (!settingsRef.current.askBeforeSave) {
+          confirmSaveDownload(
+            pending,
+            pending.category,
+            settingsRef.current.defaultDownloadFolder
+          );
+          return;
+        }
+        setPendingSave(pending);
       });
 
       unlistenHistory = await listen<{
@@ -138,6 +203,7 @@ export function App() {
         totalBytes: number;
         status: "downloading" | "completed" | "failed";
       }>("browser-history-sync", (event) => {
+        if (!settingsRef.current.syncBrowserDownloads) return;
         const p = event.payload;
         setItems((prev) => {
           const exists = prev.some((i) => i.id === p.id);
@@ -186,6 +252,7 @@ export function App() {
         availableBytes: number;
         segments: number;
       }>("low-disk-space", (event) => {
+        if (!settingsRef.current.lowDiskAlert) return;
         setLowDiskPrompt(event.payload);
         setItems((prev) =>
           prev.map((i) => (i.id === event.payload.id ? { ...i, status: "paused" } : i))
@@ -200,12 +267,13 @@ export function App() {
         segment_progress: number;
       }>("download-progress", (event) => {
         const p = event.payload;
+        let completedItem: DownloadItem | undefined;
         setItems((prev) =>
           prev.map((item) => {
             if (item.id !== p.id) return item;
             const total = p.total_bytes || item.totalBytes;
             const done = total > 0 && p.downloaded_bytes >= total;
-            return {
+            const updated: DownloadItem = {
               ...item,
               totalBytes: total,
               downloadedBytes: p.downloaded_bytes,
@@ -217,8 +285,15 @@ export function App() {
                   : { ...seg, active: !done && seg.active }
               ),
             };
+            if (done && item.status !== "completed" && !item.virusStatus) {
+              completedItem = updated;
+            }
+            return updated;
           })
         );
+        if (completedItem && settingsRef.current.autoScanDefender) {
+          scanFileVirus(completedItem);
+        }
       });
     })();
 
@@ -267,27 +342,37 @@ export function App() {
       const match = url.match(/[?&]dn=([^&]+)/i);
       fileName = match ? decodeURIComponent(match[1].replace(/\+/g, " ")) : "torrent-download";
     }
-    setPendingSave({
+    const pending: PendingDownload = {
       id: crypto.randomUUID(),
       url,
       fileName,
       category: guessCategory(fileName),
-      segments: segCount,
+      segments: segCount || settings.defaultSegments,
       totalBytes: 0,
-    });
+    };
+    if (!settings.askBeforeSave) {
+      confirmSaveDownload(pending, pending.category, settings.defaultDownloadFolder);
+      return;
+    }
+    setPendingSave(pending);
   };
 
   const handleAddTorrentFile = (fileName: string, bytes: number[]) => {
     const cleanName = fileName.replace(/\.torrent$/i, "");
-    setPendingSave({
+    const pending: PendingDownload = {
       id: crypto.randomUUID(),
       url: fileName,
       fileName: cleanName,
       category: "archives",
-      segments: 8,
+      segments: settings.defaultSegments,
       totalBytes: 0,
       torrentBytes: bytes,
-    });
+    };
+    if (!settings.askBeforeSave) {
+      confirmSaveDownload(pending, pending.category, settings.defaultDownloadFolder);
+      return;
+    }
+    setPendingSave(pending);
   };
 
   const confirmSaveDownload = async (
@@ -582,8 +667,26 @@ export function App() {
           </div>
         </div>
 
-        {/* Reactive Mini Mascot */}
-        <Mascot mood={mascotMood} speedLabel={`${primarySpeedMb.toFixed(1)} MB/s`} />
+        {/* Settings Nav + Reactive Mini Mascot */}
+        <div className="space-y-3">
+          <button
+            type="button"
+            onClick={() => setFilter("settings")}
+            className={`w-full px-3 py-1.5 rounded-full text-[13px] transition flex items-center justify-between ${
+              filter === "settings"
+                ? "neu-inset font-semibold text-[var(--neu-text)]"
+                : "font-medium text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              {filter === "settings" && <span className="w-2 h-2 rounded-full bg-[#E09F3E]" />}
+              <span>Settings</span>
+            </span>
+            <SettingsIcon className="w-4 h-4 shrink-0" />
+          </button>
+
+          <Mascot mood={mascotMood} speedLabel={`${primarySpeedMb.toFixed(1)} MB/s`} />
+        </div>
       </aside>
 
       {/* Main Content */}
@@ -595,7 +698,10 @@ export function App() {
         >
           <button
             type="button"
-            onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+            onClick={() => {
+              const nextTheme = theme === "dark" ? "light" : "dark";
+              saveSettings({ ...settings, theme: nextTheme });
+            }}
             aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             className="p-1.5 rounded-lg hover:bg-[var(--neu-divider)] text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] transition"
@@ -622,6 +728,15 @@ export function App() {
           </button>
         </div>
 
+        {filter === "settings" ? (
+          <SettingsView
+            settings={settings}
+            onSave={saveSettings}
+            onReset={resetSettings}
+            onThemePreview={(nextTheme) => setTheme(nextTheme)}
+          />
+        ) : (
+          <>
         {/* Command Toolbar */}
         <div className="px-5 py-3 flex items-center justify-between gap-2 flex-nowrap">
           <div className="flex items-center gap-2 shrink-0">
@@ -857,6 +972,8 @@ export function App() {
             />
           </div>
         </div>
+          </>
+        )}
       </main>
 
       <AddUrlModal
@@ -1000,7 +1117,7 @@ export function App() {
               onClick={() => {
                 const url = clipboardUrl;
                 setClipboardUrl(null);
-                handleAddUrl(url, 8);
+                handleAddUrl(url, settings.defaultSegments);
               }}
               className="neu-btn-primary px-3 py-1 rounded-xl text-xs font-semibold"
             >
