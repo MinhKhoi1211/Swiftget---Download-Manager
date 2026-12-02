@@ -24,6 +24,7 @@ import {
   FileText,
   Cpu,
   Archive,
+  LayoutGrid,
 } from "lucide-react";
 import swiftgetLogo from "./assets/icons/swiftget-logo.svg";
 import { DownloadCategory, DownloadItem } from "./types";
@@ -663,8 +664,9 @@ export function App() {
 
           {/* Categories */}
           <div className="space-y-1.5 pt-2 border-t border-[var(--neu-divider)] text-[13px]">
-            <div className="px-3 pb-1 text-[11px] uppercase tracking-wider text-[var(--neu-text-muted)] font-bold">
-              CATEGORIES
+            <div className="px-3 pb-1 text-[11px] uppercase tracking-wider text-[var(--neu-text-muted)] font-bold flex items-center gap-1.5">
+              <LayoutGrid className="w-3.5 h-3.5" style={{ color: "var(--icon-amber)" }} />
+              <span>CATEGORIES</span>
             </div>
             {[
               { key: "videos", label: "Videos", icon: Film, color: "var(--icon-red)" },
