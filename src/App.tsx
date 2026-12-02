@@ -400,19 +400,46 @@ export function App() {
           ? "completed"
           : "idle";
 
-  const handleAddUrl = (url: string, segCount: number) => {
+  const handleAddUrl = async (url: string, segCount: number) => {
     let fileName = url.split("/").pop()?.split("?")[0] || "download.bin";
     if (url.toLowerCase().startsWith("magnet:")) {
       const match = url.match(/[?&]dn=([^&]+)/i);
       fileName = match ? decodeURIComponent(match[1].replace(/\+/g, " ")) : "torrent-download";
     }
+
+    let contentType = "";
+    let totalBytes = 0;
+
+    if ("__TAURI_INTERNALS__" in window && /^https?:\/\//i.test(url)) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        const probe = await invoke<{
+          fileName: string | null;
+          contentType: string | null;
+          totalBytes: number;
+        }>("probe_url", { url });
+        if (probe.fileName) fileName = probe.fileName;
+        if (probe.contentType) contentType = probe.contentType;
+        if (probe.totalBytes) totalBytes = probe.totalBytes;
+      } catch {
+        // fallback to URL/filename heuristics
+      }
+    }
+
+    const category = guessCategory(fileName, url, contentType);
+    if (category === "videos" && !/\.[a-z0-9]{2,5}$/i.test(fileName)) {
+      fileName = `${fileName}.mp4`;
+    } else if (category === "audio" && !/\.[a-z0-9]{2,5}$/i.test(fileName)) {
+      fileName = `${fileName}.mp3`;
+    }
+
     const pending: PendingDownload = {
       id: crypto.randomUUID(),
       url,
       fileName,
-      category: guessCategory(fileName),
+      category,
       segments: segCount || settings.defaultSegments,
-      totalBytes: 0,
+      totalBytes,
     };
     if (!settings.askBeforeSave) {
       confirmSaveDownload(pending, pending.category, settings.defaultDownloadFolder);
