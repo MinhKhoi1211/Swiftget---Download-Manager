@@ -703,8 +703,8 @@ export function App() {
           <div className="space-y-1.5 text-[13px]">
             <button
               onClick={() => setFilter("all")}
-              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between focus:outline-none ${
-                filter === "all" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+              className={`nav-item-pill w-full text-left px-3 py-1.5 rounded-full font-medium flex items-center justify-between focus:outline-none ${
+                filter === "all" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] hover:translate-x-0.5"
               }`}
             >
               <span className="flex items-center gap-2">
@@ -716,8 +716,8 @@ export function App() {
 
             <button
               onClick={() => setFilter("downloading")}
-              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between focus:outline-none ${
-                filter === "downloading" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+              className={`nav-item-pill w-full text-left px-3 py-1.5 rounded-full font-medium flex items-center justify-between focus:outline-none ${
+                filter === "downloading" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] hover:translate-x-0.5"
               }`}
             >
               <span className="flex items-center gap-2">
@@ -729,8 +729,8 @@ export function App() {
 
             <button
               onClick={() => setFilter("queued")}
-              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between focus:outline-none ${
-                filter === "queued" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+              className={`nav-item-pill w-full text-left px-3 py-1.5 rounded-full font-medium flex items-center justify-between focus:outline-none ${
+                filter === "queued" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] hover:translate-x-0.5"
               }`}
             >
               <span className="flex items-center gap-2">
@@ -743,7 +743,7 @@ export function App() {
             <div className="flex items-center gap-3 px-3 py-1">
               <button
                 onClick={() => setFilter("completed")}
-                className={`font-medium transition flex items-center gap-1.5 focus:outline-none ${
+                className={`nav-item-pill font-medium flex items-center gap-1.5 focus:outline-none ${
                   filter === "completed" ? "underline font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
                 }`}
               >
@@ -752,7 +752,7 @@ export function App() {
               </button>
               <button
                 onClick={() => setFilter("failed")}
-                className={`font-medium transition flex items-center gap-1.5 focus:outline-none ${
+                className={`nav-item-pill font-medium flex items-center gap-1.5 focus:outline-none ${
                   filter === "failed" ? "underline font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
                 }`}
               >
@@ -778,10 +778,10 @@ export function App() {
               <button
                 key={key}
                 onClick={() => setFilter(key)}
-                className={`w-full text-left px-3 py-1.5 rounded-full transition flex items-center justify-between focus:outline-none ${
+                className={`nav-item-pill w-full text-left px-3 py-1.5 rounded-full flex items-center justify-between focus:outline-none ${
                   filter === key
                     ? "neu-inset font-semibold text-[var(--neu-text)]"
-                    : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+                    : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] hover:translate-x-0.5"
                 }`}
               >
                 <span className="flex items-center gap-2">

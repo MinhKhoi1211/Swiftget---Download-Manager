@@ -162,6 +162,10 @@
       inset 0 4px 8px var(--neu-inset-shadow-dark),
       inset 3px 2px 5px var(--neu-inset-shadow-dark),
       0 1px 0 var(--neu-inset-shadow-light);
+    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms ease;
   }
 
   /* Depressed / active tactile state */
@@ -189,7 +193,7 @@
       background-color 180ms ease;
   }
 
-  /* Selected card state with Auburn accent border */
+  /* Selected card state with Auburn/Hunyadi accent border */
   .neu-card-selected {
     background: var(--neu-surface);
     color: var(--neu-text);
@@ -197,6 +201,10 @@
     box-shadow:
       -5px -5px 12px var(--neu-shadow-light),
       5px 5px 12px var(--neu-shadow-dark);
+    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 180ms ease-out;
   }
 
   /* Primary action button in Auburn (stylish matte 3D with tactile bottom lip) */
@@ -235,6 +243,14 @@
   .font-mono-num {
     font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
     font-variant-numeric: tabular-nums;
+  }
+
+  .nav-item-pill {
+    transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms ease,
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
 
