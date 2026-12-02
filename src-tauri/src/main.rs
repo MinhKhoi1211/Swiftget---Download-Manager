@@ -75,6 +75,11 @@ async fn pick_save_folder() -> Option<String> {
         .flatten()
 }
 
+#[tauri::command]
+async fn probe_url(url: String) -> security::UrlProbeInfo {
+    security::probe_url_metadata(&url).await
+}
+
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
@@ -105,7 +110,8 @@ fn main() {
             open_folder,
             get_file_checksum,
             get_default_folders,
-            pick_save_folder
+            pick_save_folder,
+            probe_url
         ])
         .run(tauri::generate_context!())
         .expect("error while running SwiftGet");

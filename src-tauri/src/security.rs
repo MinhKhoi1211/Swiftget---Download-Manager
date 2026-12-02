@@ -233,3 +233,60 @@ pub fn pick_folder_dialog() -> Option<String> {
         .pick_folder()
         .map(|p| p.to_string_lossy().to_string())
 }
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UrlProbeInfo {
+    pub file_name: Option<String>,
+    pub content_type: Option<String>,
+    pub total_bytes: u64,
+}
+
+pub async fn probe_url_metadata(url: &str) -> UrlProbeInfo {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(5))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+
+    let Ok(resp) = client.head(url).send().await else {
+        return UrlProbeInfo {
+            file_name: None,
+            content_type: None,
+            total_bytes: 0,
+        };
+    };
+
+    let headers = resp.headers();
+    let content_type = headers
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.split(';').next().unwrap_or(s).trim().to_lowercase());
+
+    let total_bytes = headers
+        .get(reqwest::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.parse::<u64>().ok())
+        .unwrap_or(0);
+
+    let file_name = headers
+        .get(reqwest::header::CONTENT_DISPOSITION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|cd| {
+            cd.split(';')
+                .find_map(|part| {
+                    let p = part.trim();
+                    if let Some(rest) = p.strip_prefix("filename=") {
+                        Some(rest.trim_matches('"').trim_matches('\'').to_string())
+                    } else {
+                        None
+                    }
+                })
+        })
+        .filter(|s| !s.is_empty());
+
+    UrlProbeInfo {
+        file_name,
+        content_type,
+        total_bytes,
+    }
+}

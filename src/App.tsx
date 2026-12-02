@@ -54,12 +54,44 @@ function formatBytes(bytes: number): string {
   return `${Number.isInteger(val) ? val : val.toFixed(1)} ${units[i]}`;
 }
 
-function guessCategory(fileName: string): DownloadCategory {
+function guessCategory(fileName: string, url = "", contentType = ""): DownloadCategory {
   const lower = fileName.toLowerCase();
-  if (/\.(mp4|mkv|mov|webm)$/.test(lower)) return "videos";
-  if (/\.(mp3|flac|wav|aac)$/.test(lower)) return "audio";
-  if (/\.(pdf|docx?|xlsx?|txt)$/.test(lower)) return "documents";
-  if (/\.(zip|rar|7z|tar|gz)$/.test(lower)) return "archives";
+  const urlLower = url.toLowerCase();
+  const mime = contentType.toLowerCase();
+
+  if (
+    mime.startsWith("video/") ||
+    /\.(mp4|mkv|mov|webm|avi|flv|wmv|m4v|m3u8|ts)$/.test(lower) ||
+    /(vlipsy\.com|youtube\.com|youtu\.be|vimeo\.com|tiktok\.com|twitch\.tv|dailymotion\.com|\/video\/|mime=video)/i.test(
+      urlLower
+    )
+  ) {
+    return "videos";
+  }
+  if (
+    mime.startsWith("audio/") ||
+    /\.(mp3|flac|wav|aac|ogg|m4a|opus)$/.test(lower) ||
+    /(soundcloud\.com|mime=audio)/i.test(urlLower)
+  ) {
+    return "audio";
+  }
+  if (
+    mime.startsWith("text/") ||
+    mime === "application/pdf" ||
+    /\.(pdf|docx?|xlsx?|pptx?|txt|csv|epub)$/.test(lower)
+  ) {
+    return "documents";
+  }
+  if (
+    mime.includes("zip") ||
+    mime.includes("rar") ||
+    mime.includes("7z") ||
+    mime.includes("tar") ||
+    mime.includes("gzip") ||
+    /\.(zip|rar|7z|tar|gz|xz|bz2)$/.test(lower)
+  ) {
+    return "archives";
+  }
   return "programs";
 }
 
