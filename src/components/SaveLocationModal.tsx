@@ -52,7 +52,9 @@ export const SaveLocationModal: React.FC<SaveLocationModalProps> = ({
     setCategory(pending.category);
     const key = CATEGORY_INFO[pending.category].folderKey;
     setTargetDir(folders[key] || folders.downloads);
-  }, [pending, folders]);
+    // Only reset when a new pending download opens, not when folders resolves
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending?.id]);
 
   if (!pending) return null;
 

@@ -234,6 +234,208 @@ pub fn pick_folder_dialog() -> Option<String> {
         .map(|p| p.to_string_lossy().to_string())
 }
 
+pub const BROWSER_USER_AGENT: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+pub fn build_http_client(total_timeout_secs: Option<u64>) -> reqwest::Client {
+    let mut builder = reqwest::Client::builder()
+        .user_agent(BROWSER_USER_AGENT)
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .read_timeout(std::time::Duration::from_secs(30))
+        .tcp_nodelay(true);
+    if let Some(secs) = total_timeout_secs {
+        builder = builder.timeout(std::time::Duration::from_secs(secs));
+    }
+    builder.build().unwrap_or_else(|_| reqwest::Client::new())
+}
+
+fn percent_decode_lossy(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            if let (Some(h), Some(l)) = (
+                (bytes[i + 1] as char).to_digit(16),
+                (bytes[i + 2] as char).to_digit(16),
+            ) {
+                out.push(((h << 4) | l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(bytes[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).to_string()
+}
+
+pub fn sanitize_filename(name: &str) -> String {
+    let leaf = name.rsplit(['/', '\\']).next().unwrap_or(name);
+    let decoded = percent_decode_lossy(leaf);
+    let cleaned: String = decoded
+        .chars()
+        .map(|c| match c {
+            '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*' => '_',
+            c if (c as u32) < 0x20 => '_',
+            _ => c,
+        })
+        .collect();
+    let trimmed = cleaned.trim().trim_end_matches(['.', ' ']);
+    if trimmed.is_empty() {
+        "download.bin".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+pub fn filename_from_url(url: &str) -> String {
+    let without_frag = url.split('#').next().unwrap_or(url);
+    let without_query = without_frag.split('?').next().unwrap_or(without_frag);
+    let last = without_query
+        .rsplit('/')
+        .next()
+        .filter(|s| !s.is_empty())
+        .unwrap_or("download.bin");
+    sanitize_filename(last)
+}
+
+pub fn parse_content_disposition_filename(header_val: &str) -> Option<String> {
+    let mut ext_name: Option<String> = None;
+    let mut plain_name: Option<String> = None;
+
+    for part in header_val.split(';') {
+        let p = part.trim();
+        let lower = p.to_ascii_lowercase();
+        if lower.starts_with("filename*=") {
+            let val = p["filename*=".len()..].trim().trim_matches('"').trim_matches('\'');
+            let encoded = val.split("''").nth(1).unwrap_or(val);
+            let sanitized = sanitize_filename(encoded);
+            if sanitized != "download.bin" {
+                ext_name = Some(sanitized);
+            }
+        } else if lower.starts_with("filename=") {
+            let val = p["filename=".len()..].trim().trim_matches('"').trim_matches('\'');
+            if !val.is_empty() {
+                let sanitized = sanitize_filename(val);
+                if sanitized != "download.bin" {
+                    plain_name = Some(sanitized);
+                }
+            }
+        }
+    }
+
+    ext_name.or(plain_name)
+}
+
+#[derive(Debug, Clone)]
+pub struct HttpProbeResult {
+    pub final_url: String,
+    pub file_name: Option<String>,
+    pub content_type: Option<String>,
+    pub total_bytes: u64,
+    pub supports_ranges: bool,
+}
+
+fn parse_content_range_total(headers: &reqwest::header::HeaderMap) -> Option<u64> {
+    headers
+        .get(reqwest::header::CONTENT_RANGE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.rsplit('/').next())
+        .and_then(|total| total.trim().parse::<u64>().ok())
+}
+
+pub async fn probe_http_target(
+    client: &reqwest::Client,
+    url: &str,
+) -> Result<HttpProbeResult, String> {
+    let head_res = client.head(url).send().await;
+    if let Ok(head) = head_res {
+        if head.status().is_success() {
+            let final_url = head.url().to_string();
+            let headers = head.headers();
+            let content_type = headers
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.split(';').next().unwrap_or(s).trim().to_lowercase());
+            let total_bytes = headers
+                .get(reqwest::header::CONTENT_LENGTH)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(0);
+            let supports_ranges = headers
+                .get(reqwest::header::ACCEPT_RANGES)
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.eq_ignore_ascii_case("bytes"))
+                .unwrap_or(false);
+            let file_name = headers
+                .get(reqwest::header::CONTENT_DISPOSITION)
+                .and_then(|v| v.to_str().ok())
+                .and_then(parse_content_disposition_filename);
+
+            return Ok(HttpProbeResult {
+                final_url,
+                file_name,
+                content_type,
+                total_bytes,
+                supports_ranges,
+            });
+        }
+    }
+
+    // Fallback to GET with Range: bytes=0-0 for servers that reject HEAD
+    let resp = client
+        .get(url)
+        .header(reqwest::header::RANGE, "bytes=0-0")
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !resp.status().is_success() {
+        return Err(format!(
+            "Server returned HTTP {} {}",
+            resp.status().as_u16(),
+            resp.status().canonical_reason().unwrap_or("")
+        ));
+    }
+
+    let status = resp.status();
+    let final_url = resp.url().to_string();
+    let headers = resp.headers();
+    let content_type = headers
+        .get(reqwest::header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.split(';').next().unwrap_or(s).trim().to_lowercase());
+    let file_name = headers
+        .get(reqwest::header::CONTENT_DISPOSITION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(parse_content_disposition_filename);
+
+    let (total_bytes, supports_ranges) = if status == reqwest::StatusCode::PARTIAL_CONTENT {
+        let total = parse_content_range_total(headers).unwrap_or(0);
+        (total, true)
+    } else {
+        let total = headers
+            .get(reqwest::header::CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| s.parse::<u64>().ok())
+            .unwrap_or(0);
+        let ranges = headers
+            .get(reqwest::header::ACCEPT_RANGES)
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.eq_ignore_ascii_case("bytes"))
+            .unwrap_or(false);
+        (total, ranges)
+    };
+
+    Ok(HttpProbeResult {
+        final_url,
+        file_name,
+        content_type,
+        total_bytes,
+        supports_ranges,
+    })
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UrlProbeInfo {
@@ -243,50 +445,17 @@ pub struct UrlProbeInfo {
 }
 
 pub async fn probe_url_metadata(url: &str) -> UrlProbeInfo {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(5))
-        .build()
-        .unwrap_or_else(|_| reqwest::Client::new());
-
-    let Ok(resp) = client.head(url).send().await else {
-        return UrlProbeInfo {
+    let client = build_http_client(Some(8));
+    match probe_http_target(&client, url).await {
+        Ok(info) => UrlProbeInfo {
+            file_name: info.file_name,
+            content_type: info.content_type,
+            total_bytes: info.total_bytes,
+        },
+        Err(_) => UrlProbeInfo {
             file_name: None,
             content_type: None,
             total_bytes: 0,
-        };
-    };
-
-    let headers = resp.headers();
-    let content_type = headers
-        .get(reqwest::header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .map(|s| s.split(';').next().unwrap_or(s).trim().to_lowercase());
-
-    let total_bytes = headers
-        .get(reqwest::header::CONTENT_LENGTH)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.parse::<u64>().ok())
-        .unwrap_or(0);
-
-    let file_name = headers
-        .get(reqwest::header::CONTENT_DISPOSITION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|cd| {
-            cd.split(';')
-                .find_map(|part| {
-                    let p = part.trim();
-                    if let Some(rest) = p.strip_prefix("filename=") {
-                        Some(rest.trim_matches('"').trim_matches('\'').to_string())
-                    } else {
-                        None
-                    }
-                })
-        })
-        .filter(|s| !s.is_empty());
-
-    UrlProbeInfo {
-        file_name,
-        content_type,
-        total_bytes,
+        },
     }
 }

@@ -54,6 +54,11 @@ function formatBytes(bytes: number): string {
   return `${Number.isInteger(val) ? val : val.toFixed(1)} ${units[i]}`;
 }
 
+function sanitizeFileName(name: string): string {
+  const cleaned = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").trim();
+  return cleaned || "download.bin";
+}
+
 function guessCategory(fileName: string, url = "", contentType = ""): DownloadCategory {
   const lower = fileName.toLowerCase();
   const urlLower = url.toLowerCase();
@@ -210,6 +215,8 @@ export function App() {
     if (!("__TAURI_INTERNALS__" in window)) return;
     let unlistenBrowser: (() => void) | undefined;
     let unlistenProgress: (() => void) | undefined;
+    let unlistenComplete: (() => void) | undefined;
+    let unlistenError: (() => void) | undefined;
     let unlistenHistory: (() => void) | undefined;
     let unlistenLowDisk: (() => void) | undefined;
     let unlistenClipboard: (() => void) | undefined;
@@ -371,11 +378,69 @@ export function App() {
           scanFileVirus(completedItem);
         }
       });
+
+      unlistenComplete = await listen<{
+        id: string;
+        filePath: string;
+        totalBytes: number;
+      }>("download-complete", (event) => {
+        const p = event.payload;
+        let completedItem: DownloadItem | undefined;
+        setItems((prev) =>
+          prev.map((item) => {
+            if (item.id !== p.id) return item;
+            const finalTotal = p.totalBytes || item.totalBytes || item.downloadedBytes;
+            const updated: DownloadItem = {
+              ...item,
+              filePath: p.filePath || item.filePath,
+              totalBytes: finalTotal,
+              downloadedBytes: finalTotal,
+              speedBytesPerSec: 0,
+              status: "completed",
+              etaSeconds: 0,
+              segments: item.segments.map((seg) => ({
+                ...seg,
+                progress: 100,
+                active: false,
+              })),
+            };
+            if (item.status !== "completed" && !item.virusStatus) {
+              completedItem = updated;
+            }
+            return updated;
+          })
+        );
+        if (completedItem && settingsRef.current.autoScanDefender) {
+          scanFileVirus(completedItem);
+        }
+      });
+
+      unlistenError = await listen<{
+        id: string;
+        error: string;
+      }>("download-error", (event) => {
+        const p = event.payload;
+        setItems((prev) =>
+          prev.map((item) =>
+            item.id === p.id
+              ? {
+                  ...item,
+                  status: "failed",
+                  speedBytesPerSec: 0,
+                  etaSeconds: null,
+                  virusDetail: p.error,
+                }
+              : item
+          )
+        );
+      });
     })();
 
     return () => {
       unlistenBrowser?.();
       unlistenProgress?.();
+      unlistenComplete?.();
+      unlistenError?.();
       unlistenHistory?.();
       unlistenLowDisk?.();
       unlistenClipboard?.();
@@ -386,8 +451,8 @@ export function App() {
     return items.filter((item) => {
       const matchesSearch = item.fileName.toLowerCase().includes(search.toLowerCase());
       if (!matchesSearch) return false;
-      if (filter === "all" || filter === "downloading") return true;
-      if (["queued", "completed", "failed"].includes(filter)) {
+      if (filter === "all") return true;
+      if (["downloading", "queued", "completed", "failed"].includes(filter)) {
         return item.status === filter;
       }
       return item.category === filter;
@@ -444,6 +509,7 @@ export function App() {
     } else if (category === "audio" && !/\.[a-z0-9]{2,5}$/i.test(fileName)) {
       fileName = `${fileName}.mp3`;
     }
+    fileName = sanitizeFileName(fileName);
 
     const pending: PendingDownload = {
       id: crypto.randomUUID(),
@@ -461,7 +527,7 @@ export function App() {
   };
 
   const handleAddTorrentFile = (fileName: string, bytes: number[]) => {
-    const cleanName = fileName.replace(/\.torrent$/i, "");
+    const cleanName = sanitizeFileName(fileName.replace(/\.torrent$/i, ""));
     const pending: PendingDownload = {
       id: crypto.randomUUID(),
       url: fileName,
@@ -478,18 +544,50 @@ export function App() {
     setPendingSave(pending);
   };
 
+  const markItemFailed = (id: string, error: string) => {
+    setItems((prev) =>
+      prev.map((i) =>
+        i.id === id
+          ? {
+              ...i,
+              status: "failed",
+              speedBytesPerSec: 0,
+              etaSeconds: null,
+              virusDetail: error,
+            }
+          : i
+      )
+    );
+  };
+
+  const getTargetDirForItem = (item: DownloadItem): string => {
+    if (item.filePath) {
+      const idx = Math.max(item.filePath.lastIndexOf("\\"), item.filePath.lastIndexOf("/"));
+      if (idx > 0) return item.filePath.slice(0, idx);
+    }
+    return settingsRef.current.defaultDownloadFolder;
+  };
+
+  const cancelDownloadInRust = async (id: string) => {
+    if ("__TAURI_INTERNALS__" in window) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      invoke("cancel_download", { id }).catch(() => {});
+    }
+  };
+
   const confirmSaveDownload = async (
     pending: PendingDownload,
     category: DownloadCategory,
     targetDir: string
   ) => {
     setPendingSave(null);
+    const safeName = sanitizeFileName(pending.fileName);
     const sep = targetDir.endsWith("\\") || targetDir.endsWith("/") ? "" : "\\";
     const newItem: DownloadItem = {
       id: pending.id,
-      fileName: pending.fileName,
+      fileName: safeName,
       url: pending.url,
-      filePath: `${targetDir}${sep}${pending.fileName}`,
+      filePath: `${targetDir}${sep}${safeName}`,
       category,
       totalBytes: pending.totalBytes,
       downloadedBytes: 0,
@@ -512,31 +610,58 @@ export function App() {
           id: pending.id,
           bytes: pending.torrentBytes,
           targetDir,
-        }).catch(console.error);
+        }).catch((err) => markItemFailed(pending.id, String(err)));
       } else {
         invoke("start_download", {
           id: pending.id,
           url: pending.url,
           segments: pending.segments,
           targetDir,
-        }).catch(console.error);
+        }).catch((err) => markItemFailed(pending.id, String(err)));
       }
+    } else {
+      markItemFailed(pending.id, "Run swiftget.exe to download files to disk");
+    }
+  };
+
+  const toggleItemPause = (item: DownloadItem, pause: boolean) => {
+    if (item.status === "completed") return;
+    if (pause) {
+      cancelDownloadInRust(item.id);
+      setItems((prev) =>
+        prev.map((i) =>
+          i.id === item.id ? { ...i, status: "paused", speedBytesPerSec: 0 } : i
+        )
+      );
+      return;
+    }
+
+    setItems((prev) =>
+      prev.map((i) => (i.id === item.id ? { ...i, status: "downloading", virusDetail: undefined } : i))
+    );
+    if ("__TAURI_INTERNALS__" in window && item.url) {
+      const targetDir = getTargetDirForItem(item);
+      import("@tauri-apps/api/core").then(({ invoke }) => {
+        invoke("start_download", {
+          id: item.id,
+          url: item.url,
+          segments: item.segments.length || settingsRef.current.defaultSegments,
+          targetDir,
+        }).catch((err) => markItemFailed(item.id, String(err)));
+      });
+    } else if (!("__TAURI_INTERNALS__" in window)) {
+      markItemFailed(item.id, "Run swiftget.exe to download files to disk");
     }
   };
 
   const toggleSelectedPause = (pause: boolean) => {
     if (!selectedItem) return;
-    setItems((prev) =>
-      prev.map((i) =>
-        i.id === selectedItem.id && i.status !== "completed"
-          ? { ...i, status: pause ? "paused" : "downloading" }
-          : i
-      )
-    );
+    toggleItemPause(selectedItem, pause);
   };
 
   const deleteSelected = () => {
     if (!selectedItem) return;
+    cancelDownloadInRust(selectedItem.id);
     setItems((prev) => prev.filter((i) => i.id !== selectedItem.id));
   };
 
@@ -561,20 +686,26 @@ export function App() {
           ? {
               ...i,
               downloadedBytes: 0,
+              speedBytesPerSec: 0,
               status: "downloading",
+              virusDetail: undefined,
               segments: i.segments.map((s) => ({ ...s, progress: 0, active: true })),
             }
           : i
       )
     );
     if ("__TAURI_INTERNALS__" in window && item.url) {
+      const targetDir = getTargetDirForItem(item);
       import("@tauri-apps/api/core").then(({ invoke }) => {
         invoke("start_download", {
           id: item.id,
           url: item.url,
-          segments: item.segments.length || 8,
-        }).catch(console.error);
+          segments: item.segments.length || settingsRef.current.defaultSegments,
+          targetDir,
+        }).catch((err) => markItemFailed(item.id, String(err)));
       });
+    } else if (!("__TAURI_INTERNALS__" in window)) {
+      markItemFailed(item.id, "Run swiftget.exe to download files to disk");
     }
   };
 
@@ -1114,13 +1245,24 @@ export function App() {
                         {(item.speedBytesPerSec / 1_000_000).toFixed(1)} MB/s | {item.etaSeconds}s
                       </span>
                     )}
+                    {item.status === "failed" && item.virusDetail && (
+                      <span
+                        title={item.virusDetail}
+                        className="text-[11px] font-medium text-[#9E2A2B] max-w-[200px] truncate"
+                      >
+                        {item.virusDetail}
+                      </span>
+                    )}
                     <span
+                      title={item.status === "failed" ? item.virusDetail : undefined}
                       className={`px-3 py-1 rounded-full text-[11px] font-semibold capitalize ${
                         item.status === "queued"
                           ? "bg-[#E09F3E] text-[#540B0E]"
                           : item.status === "paused"
                             ? "bg-[#9E2A2B]/20 text-[#9E2A2B]"
-                            : "bg-[#335C67] text-[#FFF3B0]"
+                            : item.status === "failed"
+                              ? "bg-[#9E2A2B] text-[#FFF3B0]"
+                              : "bg-[#335C67] text-[#FFF3B0]"
                       }`}
                     >
                       {item.status}
@@ -1190,17 +1332,16 @@ export function App() {
           onOpenFolder={openFolderItem}
           onResume={(it) => {
             setSelectedId(it.id);
-            setItems((prev) =>
-              prev.map((i) => (i.id === it.id ? { ...i, status: "downloading" } : i))
-            );
+            toggleItemPause(it, false);
           }}
           onPause={(it) => {
             setSelectedId(it.id);
-            setItems((prev) =>
-              prev.map((i) => (i.id === it.id ? { ...i, status: "paused" } : i))
-            );
+            toggleItemPause(it, true);
           }}
-          onDelete={(it) => setItems((prev) => prev.filter((i) => i.id !== it.id))}
+          onDelete={(it) => {
+            cancelDownloadInRust(it.id);
+            setItems((prev) => prev.filter((i) => i.id !== it.id));
+          }}
           onRestart={restartItem}
           onMoveCategory={(it, category) =>
             setItems((prev) => prev.map((i) => (i.id === it.id ? { ...i, category } : i)))

@@ -19,8 +19,61 @@ pub struct BrowserDownloadEvent {
     pub id: String,
     pub url: String,
     pub file_name: String,
+    pub referrer: Option<String>,
     pub total_bytes: u64,
     pub segments: usize,
+}
+
+async fn read_http_request(socket: &mut tokio::net::TcpStream) -> Option<String> {
+    let mut buf = Vec::with_capacity(4096);
+    let mut chunk = [0u8; 4096];
+    let mut header_end: Option<usize> = None;
+    let mut expected_len: usize = 0;
+
+    loop {
+        if buf.len() >= 65536 {
+            break;
+        }
+        let n = match tokio::time::timeout(
+            std::time::Duration::from_secs(2),
+            socket.read(&mut chunk),
+        )
+        .await
+        {
+            Ok(Ok(n)) => n,
+            _ => break,
+        };
+        if n == 0 {
+            break;
+        }
+        buf.extend_from_slice(&chunk[..n]);
+
+        if header_end.is_none() {
+            if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                header_end = Some(pos + 4);
+                let headers_str = String::from_utf8_lossy(&buf[..pos]);
+                for line in headers_str.lines() {
+                    if let Some((k, v)) = line.split_once(':') {
+                        if k.trim().eq_ignore_ascii_case("content-length") {
+                            expected_len = v.trim().parse::<usize>().unwrap_or(0);
+                        }
+                    }
+                }
+            }
+        }
+
+        if let Some(end) = header_end {
+            if buf.len() >= end + expected_len {
+                break;
+            }
+        }
+    }
+
+    if buf.is_empty() {
+        None
+    } else {
+        Some(String::from_utf8_lossy(&buf).to_string())
+    }
 }
 
 pub fn spawn_bridge_server(app: AppHandle) {
@@ -40,15 +93,9 @@ pub fn spawn_bridge_server(app: AppHandle) {
             let app_handle = app.clone();
 
             tokio::spawn(async move {
-                let mut buf = vec![0u8; 16384];
-                let Ok(n) = socket.read(&mut buf).await else {
+                let Some(raw) = read_http_request(&mut socket).await else {
                     return;
                 };
-                if n == 0 {
-                    return;
-                }
-
-                let raw = String::from_utf8_lossy(&buf[..n]);
                 let first_line = raw.lines().next().unwrap_or("");
 
                 // Handle CORS preflight
@@ -91,16 +138,8 @@ pub fn spawn_bridge_server(app: AppHandle) {
                             let file_name = payload
                                 .file_name
                                 .filter(|s| !s.trim().is_empty())
-                                .unwrap_or_else(|| {
-                                    payload
-                                        .url
-                                        .split('/')
-                                        .last()
-                                        .and_then(|s| s.split('?').next())
-                                        .filter(|s| !s.is_empty())
-                                        .unwrap_or("download.bin")
-                                        .to_string()
-                                });
+                                .map(|s| crate::security::sanitize_filename(&s))
+                                .unwrap_or_else(|| crate::security::filename_from_url(&payload.url));
                             let segments = payload.segments.unwrap_or(8).clamp(1, 16);
                             let total_bytes = payload.total_bytes.unwrap_or(0);
 
@@ -110,6 +149,7 @@ pub fn spawn_bridge_server(app: AppHandle) {
                                     id,
                                     url: payload.url,
                                     file_name,
+                                    referrer: payload.referrer,
                                     total_bytes,
                                     segments,
                                 },

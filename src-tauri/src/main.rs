@@ -17,12 +17,23 @@ async fn start_download(
     segments: usize,
     target_dir: Option<String>,
 ) -> Result<(), String> {
-    let lower = url.to_lowercase();
-    if lower.starts_with("magnet:") || lower.ends_with(".torrent") {
-        torrent::spawn_torrent_url(app, id, url, target_dir).await
-    } else {
-        downloader::spawn_segmented_download(app, id, url, segments, target_dir).await
+    let trimmed = url.trim().to_string();
+    if trimmed.is_empty() {
+        return Err("Download URL cannot be empty".into());
     }
+    let lower = trimmed.to_lowercase();
+    if lower.starts_with("magnet:") || lower.ends_with(".torrent") {
+        torrent::spawn_torrent_url(app, id, trimmed, target_dir).await
+    } else if lower.starts_with("http://") || lower.starts_with("https://") {
+        downloader::spawn_segmented_download(app, id, trimmed, segments, target_dir).await
+    } else {
+        Err(format!("Unsupported URL scheme: {trimmed}"))
+    }
+}
+
+#[tauri::command]
+fn cancel_download(id: String) -> bool {
+    downloader::cancel_download(&id)
 }
 
 #[tauri::command]
@@ -104,6 +115,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             start_download,
+            cancel_download,
             start_torrent_file,
             scan_file_virus,
             open_file,
