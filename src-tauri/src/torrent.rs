@@ -85,6 +85,7 @@ async fn monitor_torrent(
                     id: id.clone(),
                     downloaded_bytes,
                     total_bytes,
+                    speed_bytes_per_sec: 0,
                     segment_id: seg_id,
                     segment_progress: pct,
                 },

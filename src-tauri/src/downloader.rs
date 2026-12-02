@@ -1,12 +1,13 @@
 use futures_util::StreamExt;
-use reqwest::header::{CONTENT_LENGTH, RANGE};
+use reqwest::header::{ACCEPT_RANGES, CONTENT_LENGTH, RANGE};
 use serde::Serialize;
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::Instant;
 use tauri::{AppHandle, Emitter};
 use tokio::fs::OpenOptions;
-use tokio::io::{AsyncSeekExt, AsyncWriteExt};
-use tokio::sync::Mutex;
+use tokio::io::{AsyncSeekExt, AsyncWriteExt, BufWriter};
 
 use crate::security;
 
@@ -15,6 +16,7 @@ pub struct DownloadProgressEvent {
     pub id: String,
     pub downloaded_bytes: u64,
     pub total_bytes: u64,
+    pub speed_bytes_per_sec: u64,
     pub segment_id: usize,
     pub segment_progress: u8,
 }
@@ -38,14 +40,25 @@ pub async fn spawn_segmented_download(
     segments: usize,
     target_dir: Option<String>,
 ) -> Result<(), String> {
-    let client = reqwest::Client::new();
-    let head = client.head(&url).send().await.map_err(|e| e.to_string())?;
+    let probe_client = reqwest::Client::builder()
+        .tcp_nodelay(true)
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new());
+
+    let head = probe_client.head(&url).send().await.map_err(|e| e.to_string())?;
     let total_bytes = head
         .headers()
         .get(CONTENT_LENGTH)
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.parse::<u64>().ok())
         .unwrap_or(0);
+
+    let supports_ranges = head
+        .headers()
+        .get(ACCEPT_RANGES)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.eq_ignore_ascii_case("bytes"))
+        .unwrap_or(false);
 
     let file_name = url
         .split('/')
@@ -60,7 +73,6 @@ pub async fn spawn_segmented_download(
         .filter(|p| p.exists())
         .unwrap_or_else(|| dirs::download_dir().unwrap_or_else(|| PathBuf::from(".")));
 
-    // Check available disk space before allocating/writing
     if let Some(avail) = security::free_disk_bytes(&downloads_dir) {
         let min_needed = total_bytes.max(100 * 1024 * 1024);
         if avail < min_needed {
@@ -94,15 +106,22 @@ pub async fn spawn_segmented_download(
     if total_bytes > 0 {
         file.set_len(total_bytes).await.map_err(|e| e.to_string())?;
     }
+    drop(file);
 
-    let seg_count = if total_bytes > 0 { segments.max(1) } else { 1 };
+    // Only split into multiple segments when server supports Range and file is >= 1 MB
+    let seg_count = if supports_ranges && total_bytes >= 1024 * 1024 {
+        segments.clamp(1, 16)
+    } else {
+        1
+    };
     let chunk_size = if total_bytes > 0 {
         total_bytes / seg_count as u64
     } else {
         0
     };
 
-    let shared_downloaded = Arc::new(Mutex::new(0u64));
+    let shared_downloaded = Arc::new(AtomicU64::new(0));
+    let started_at = Instant::now();
     let mut handles = Vec::with_capacity(seg_count);
 
     for seg_id in 0..seg_count {
@@ -113,7 +132,6 @@ pub async fn spawn_segmented_download(
             (seg_id as u64 + 1) * chunk_size - 1
         };
 
-        let client = client.clone();
         let url = url.clone();
         let part_path = part_path.clone();
         let app = app.clone();
@@ -121,8 +139,14 @@ pub async fn spawn_segmented_download(
         let shared_downloaded = shared_downloaded.clone();
 
         handles.push(tokio::spawn(async move {
-            let mut req = client.get(&url);
-            if total_bytes > 0 {
+            // Dedicated client per segment so each gets its own TCP connection
+            let seg_client = reqwest::Client::builder()
+                .tcp_nodelay(true)
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new());
+
+            let mut req = seg_client.get(&url);
+            if seg_count > 1 && total_bytes > 0 {
                 req = req.header(RANGE, format!("bytes={start}-{end}"));
             }
             let resp = req.send().await.map_err(|e| e.to_string())?;
@@ -138,34 +162,57 @@ pub async fn spawn_segmented_download(
                 .await
                 .map_err(|e| e.to_string())?;
 
+            let mut writer = BufWriter::with_capacity(512 * 1024, seg_file);
             let seg_total = end.saturating_sub(start) + 1;
             let mut seg_written = 0u64;
+            let mut last_emit = Instant::now();
 
             while let Some(chunk) = stream.next().await {
                 let bytes = chunk.map_err(|e| e.to_string())?;
-                seg_file.write_all(&bytes).await.map_err(|e| e.to_string())?;
+                writer.write_all(&bytes).await.map_err(|e| e.to_string())?;
                 let len = bytes.len() as u64;
                 seg_written += len;
 
-                let mut total_guard = shared_downloaded.lock().await;
-                *total_guard += len;
-                let seg_pct = if total_bytes > 0 {
-                    ((seg_written * 100) / seg_total.max(1)).min(100) as u8
-                } else {
-                    50
-                };
-
-                let _ = app.emit(
-                    "download-progress",
-                    DownloadProgressEvent {
-                        id: id.clone(),
-                        downloaded_bytes: *total_guard,
-                        total_bytes,
-                        segment_id: seg_id,
-                        segment_progress: seg_pct,
-                    },
-                );
+                let total_now = shared_downloaded.fetch_add(len, Ordering::Relaxed) + len;
+                if last_emit.elapsed().as_millis() >= 120 {
+                    last_emit = Instant::now();
+                    let elapsed_secs = started_at.elapsed().as_secs_f64().max(0.05);
+                    let speed = (total_now as f64 / elapsed_secs) as u64;
+                    let seg_pct = if total_bytes > 0 {
+                        ((seg_written * 100) / seg_total.max(1)).min(100) as u8
+                    } else {
+                        50
+                    };
+                    let _ = app.emit(
+                        "download-progress",
+                        DownloadProgressEvent {
+                            id: id.clone(),
+                            downloaded_bytes: total_now,
+                            total_bytes,
+                            speed_bytes_per_sec: speed,
+                            segment_id: seg_id,
+                            segment_progress: seg_pct,
+                        },
+                    );
+                }
             }
+
+            writer.flush().await.map_err(|e| e.to_string())?;
+            let total_now = shared_downloaded.load(Ordering::Relaxed);
+            let elapsed_secs = started_at.elapsed().as_secs_f64().max(0.05);
+            let speed = (total_now as f64 / elapsed_secs) as u64;
+            let _ = app.emit(
+                "download-progress",
+                DownloadProgressEvent {
+                    id,
+                    downloaded_bytes: total_now,
+                    total_bytes,
+                    speed_bytes_per_sec: speed,
+                    segment_id: seg_id,
+                    segment_progress: 100,
+                },
+            );
+
             Ok::<(), String>(())
         }));
     }
