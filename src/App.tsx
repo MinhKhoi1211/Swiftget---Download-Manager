@@ -749,21 +749,21 @@ export function App() {
             </button>
             <button
               onClick={() => toggleSelectedPause(false)}
-              className="neu-raised-sm flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[var(--neu-text)] hover:opacity-85 transition whitespace-nowrap"
+              className="neu-raised-sm flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--neu-text)] transition whitespace-nowrap"
             >
-              <Play className="w-3.5 h-3.5" /> Resume
+              <Play className="w-3.5 h-3.5 text-[#335C67]" /> Resume
             </button>
             <button
               onClick={() => toggleSelectedPause(true)}
-              className="neu-raised-sm flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[var(--neu-text)] hover:opacity-85 transition whitespace-nowrap"
+              className="neu-raised-sm flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--neu-text)] transition whitespace-nowrap"
             >
-              <Pause className="w-3.5 h-3.5" /> Pause
+              <Pause className="w-3.5 h-3.5 text-[#E09F3E]" /> Pause
             </button>
             <button
               onClick={deleteSelected}
-              className="neu-raised-sm flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium text-[var(--neu-text)] hover:text-[#9E2A2B] transition whitespace-nowrap"
+              className="neu-raised-sm flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[var(--neu-text)] hover:text-[#9E2A2B] transition whitespace-nowrap"
             >
-              <Trash2 className="w-3.5 h-3.5" /> Delete
+              <Trash2 className="w-3.5 h-3.5 text-[#9E2A2B]" /> Delete
             </button>
 
             <button
