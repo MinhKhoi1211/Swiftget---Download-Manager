@@ -14,6 +14,16 @@ import {
   HardDrive,
   FolderDown,
   Settings as SettingsIcon,
+  Download,
+  Zap,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  Film,
+  Music,
+  FileText,
+  Cpu,
+  Archive,
 } from "lucide-react";
 import swiftgetLogo from "./assets/icons/swiftget-logo.svg";
 import { DownloadCategory, DownloadItem } from "./types";
@@ -592,50 +602,61 @@ export function App() {
           <div className="space-y-1.5 text-[13px]">
             <button
               onClick={() => setFilter("all")}
-              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between ${
+              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between focus:outline-none ${
                 filter === "all" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
               }`}
             >
-              <span>All Downloads</span>
-              {filter === "all" && <span className="w-2 h-2 rounded-full bg-[#E09F3E]" />}
+              <span className="flex items-center gap-2">
+                <Download className="w-3.5 h-3.5 text-[#335C67]" />
+                <span>All Downloads</span>
+              </span>
+              {filter === "all" && <span className="w-2 h-2 rounded-full bg-[#335C67]" />}
             </button>
 
             <button
               onClick={() => setFilter("downloading")}
-              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between ${
+              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between focus:outline-none ${
                 filter === "downloading" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
               }`}
             >
-              <span>Active ({activeCount})</span>
+              <span className="flex items-center gap-2">
+                <Zap className="w-3.5 h-3.5 text-[#E09F3E]" />
+                <span>Active ({activeCount})</span>
+              </span>
               {filter === "downloading" && <span className="w-2 h-2 rounded-full bg-[#E09F3E]" />}
             </button>
 
             <button
               onClick={() => setFilter("queued")}
-              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between ${
+              className={`w-full text-left px-3 py-1.5 rounded-full font-medium transition flex items-center justify-between focus:outline-none ${
                 filter === "queued" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
               }`}
             >
-              <span>Queued ({queuedCount})</span>
-              {filter === "queued" && <span className="w-2 h-2 rounded-full bg-[#E09F3E]" />}
+              <span className="flex items-center gap-2">
+                <Clock className="w-3.5 h-3.5 text-[#C87D28]" />
+                <span>Queued ({queuedCount})</span>
+              </span>
+              {filter === "queued" && <span className="w-2 h-2 rounded-full bg-[#C87D28]" />}
             </button>
 
             <div className="flex items-center gap-3 px-3 py-1">
               <button
                 onClick={() => setFilter("completed")}
-                className={`font-medium transition ${
+                className={`font-medium transition flex items-center gap-1.5 focus:outline-none ${
                   filter === "completed" ? "underline font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
                 }`}
               >
-                Completed
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#2E7D6B]" />
+                <span>Completed</span>
               </button>
               <button
                 onClick={() => setFilter("failed")}
-                className={`font-medium transition ${
+                className={`font-medium transition flex items-center gap-1.5 focus:outline-none ${
                   filter === "failed" ? "underline font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
                 }`}
               >
-                Failed
+                <AlertCircle className="w-3.5 h-3.5 text-[#9E2A2B]" />
+                <span>Failed</span>
               </button>
             </div>
           </div>
@@ -646,22 +667,28 @@ export function App() {
               CATEGORIES
             </div>
             {[
-              { key: "videos", label: "Videos" },
-              { key: "audio", label: "Audio" },
-              { key: "documents", label: "Documents" },
-              { key: "programs", label: "Programs" },
-              { key: "archives", label: "Archives" },
-            ].map(({ key, label }) => (
+              { key: "videos", label: "Videos", icon: Film, color: "#9E2A2B" },
+              { key: "audio", label: "Audio", icon: Music, color: "#E09F3E" },
+              { key: "documents", label: "Documents", icon: FileText, color: "#335C67" },
+              { key: "programs", label: "Programs", icon: Cpu, color: "#8B5E3C" },
+              { key: "archives", label: "Archives", icon: Archive, color: "#2E7D6B" },
+            ].map(({ key, label, icon: Icon, color }) => (
               <button
                 key={key}
                 onClick={() => setFilter(key)}
-                className={`w-full text-left px-3 py-1 rounded-full transition ${
+                className={`w-full text-left px-3 py-1.5 rounded-full transition flex items-center justify-between focus:outline-none ${
                   filter === key
                     ? "neu-inset font-semibold text-[var(--neu-text)]"
                     : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
                 }`}
               >
-                {label}
+                <span className="flex items-center gap-2">
+                  <Icon className="w-3.5 h-3.5 shrink-0" style={{ color }} />
+                  <span>{label}</span>
+                </span>
+                {filter === key && (
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: color }} />
+                )}
               </button>
             ))}
           </div>
