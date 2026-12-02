@@ -880,7 +880,7 @@ export function App() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col min-w-0">
+      <main className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
         {/* Custom Title Bar */}
         <div
           data-tauri-drag-region
@@ -1134,7 +1134,7 @@ export function App() {
         </div>
 
         {/* Bottom Inspector */}
-        <div className="px-5 pb-7 pt-1 mb-2 grid grid-cols-1 md:grid-cols-2 gap-4 h-40 shrink-0">
+        <div className="px-5 pb-6 pt-1 mb-[5vh] grid grid-cols-1 md:grid-cols-2 gap-4 h-40 shrink-0">
           <div className="neu-raised rounded-2xl p-4 flex flex-col justify-between">
             <div className="text-xs font-semibold text-[var(--neu-text)] mb-2">
               Segment Connections ({selectedItem?.segments.filter((s) => s.active).length ?? 0} Active)
