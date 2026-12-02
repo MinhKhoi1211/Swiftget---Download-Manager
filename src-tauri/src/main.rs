@@ -6,6 +6,7 @@ mod clipboard_watch;
 mod downloader;
 mod security;
 mod torrent;
+mod ytdlp;
 
 use tauri::Emitter;
 
@@ -24,6 +25,8 @@ async fn start_download(
     let lower = trimmed.to_lowercase();
     if lower.starts_with("magnet:") || lower.ends_with(".torrent") {
         torrent::spawn_torrent_url(app, id, trimmed, target_dir).await
+    } else if ytdlp::is_video_site_url(&trimmed) {
+        ytdlp::spawn_ytdlp_download(app, id, trimmed, target_dir).await
     } else if lower.starts_with("http://") || lower.starts_with("https://") {
         downloader::spawn_segmented_download(app, id, trimmed, segments, target_dir).await
     } else {

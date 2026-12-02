@@ -19,7 +19,19 @@ fn is_downloadable_url(text: &str) -> bool {
         ".dmg", ".mp4", ".mkv", ".mov", ".webm", ".mp3", ".flac", ".wav", ".aac", ".pdf",
         ".docx", ".xlsx", ".pptx", ".csv", ".jpg", ".jpeg", ".png", ".webp", ".bin", ".torrent",
     ];
+    let video_sites = [
+        "youtube.com/watch",
+        "youtube.com/shorts/",
+        "youtu.be/",
+        "m.youtube.com/watch",
+        "tiktok.com/",
+        "vimeo.com/",
+        "twitch.tv/",
+        "dailymotion.com/",
+        "vlipsy.com/",
+    ];
     exts.iter().any(|ext| path.ends_with(ext))
+        || video_sites.iter().any(|h| lower.contains(h))
         || lower.contains("download=")
         || lower.contains("export=download")
         || lower.contains("dl=1")

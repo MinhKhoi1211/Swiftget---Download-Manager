@@ -44,6 +44,22 @@ pub fn cancel_download(id: &str) -> bool {
     false
 }
 
+pub fn register_cancel_flag(id: &str) -> Arc<AtomicBool> {
+    let flag = Arc::new(AtomicBool::new(false));
+    if let Ok(mut map) = cancel_map().lock() {
+        map.insert(id.to_string(), flag.clone());
+    }
+    flag
+}
+
+pub fn is_cancelled(id: &str) -> bool {
+    cancel_map()
+        .lock()
+        .ok()
+        .and_then(|map| map.get(id).map(|f| f.load(Ordering::Relaxed)))
+        .unwrap_or(false)
+}
+
 #[derive(Clone, Serialize)]
 pub struct DownloadProgressEvent {
     pub id: String,

@@ -114,6 +114,9 @@ function isDownloadableClipboardUrl(text: string): boolean {
   ];
   return (
     exts.some((ext) => path.endsWith(ext)) ||
+    /(youtube\.com\/watch|youtube\.com\/shorts\/|youtu\.be\/|tiktok\.com\/|vimeo\.com\/|twitch\.tv\/|dailymotion\.com\/|vlipsy\.com\/)/i.test(
+      lower
+    ) ||
     lower.includes("download=") ||
     lower.includes("export=download") ||
     lower.includes("dl=1") ||
