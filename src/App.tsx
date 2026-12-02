@@ -330,6 +330,7 @@ export function App() {
         id: string;
         downloaded_bytes: number;
         total_bytes: number;
+        speed_bytes_per_sec?: number;
         segment_id: number;
         segment_progress: number;
       }>("download-progress", (event) => {
@@ -340,12 +341,20 @@ export function App() {
             if (item.id !== p.id) return item;
             const total = p.total_bytes || item.totalBytes;
             const done = total > 0 && p.downloaded_bytes >= total;
+            const speed = p.speed_bytes_per_sec ?? item.speedBytesPerSec;
+            const eta =
+              done
+                ? 0
+                : total > 0 && speed > 0
+                  ? Math.max(1, Math.round((total - p.downloaded_bytes) / speed))
+                  : item.etaSeconds;
             const updated: DownloadItem = {
               ...item,
               totalBytes: total,
               downloadedBytes: p.downloaded_bytes,
+              speedBytesPerSec: done ? 0 : speed,
               status: done ? "completed" : "downloading",
-              etaSeconds: done ? 0 : item.etaSeconds,
+              etaSeconds: eta,
               segments: item.segments.map((seg) =>
                 seg.id === p.segment_id
                   ? { ...seg, progress: p.segment_progress, active: !done }
