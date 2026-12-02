@@ -15,8 +15,8 @@
   --neu-sidebar: #E2D5B7;
   --neu-surface: #EAE0C6;
   --neu-surface-solid: #EAE0C6;
-  --neu-inset-bg: #D8CAA8;
-  --neu-pressed-bg: #D5C6A2;
+  --neu-inset-bg: #D0C19E;
+  --neu-pressed-bg: #CCBC96;
   --neu-text: #540B0E;
   --neu-text-muted: rgba(84, 11, 14, 0.76);
   --neu-divider: #D4C5A3;
@@ -41,8 +41,8 @@
   --neu-sidebar: #12161B;
   --neu-surface: #1D242B;
   --neu-surface-solid: #1D242B;
-  --neu-inset-bg: #101418;
-  --neu-pressed-bg: #0E1216;
+  --neu-inset-bg: #0B0E12;
+  --neu-pressed-bg: #090C0F;
   --neu-text: #EAE6DC;
   --neu-text-muted: #9BA5B0;
   --neu-divider: rgba(234, 230, 220, 0.10);
@@ -138,14 +138,16 @@
       inset -2px -2px 5px var(--neu-inset-shadow-light);
   }
 
-  /* Recessed well for inputs, progress tracks, and chart containers */
+  /* Recessed well ("carved hole") for selected nav pills, inputs, and progress tracks */
   .neu-inset {
     background-color: var(--neu-inset-bg);
     color: var(--neu-text);
-    border: 1px solid var(--neu-border-subtle);
+    border: 1px solid rgba(84, 11, 14, 0.14);
+    border-top-color: rgba(84, 11, 14, 0.24);
     box-shadow:
-      inset 3px 3px 7px var(--neu-inset-shadow-dark),
-      inset -3px -3px 7px var(--neu-inset-shadow-light);
+      inset 0 4px 8px var(--neu-inset-shadow-dark),
+      inset 3px 2px 5px var(--neu-inset-shadow-dark),
+      0 1px 0 var(--neu-inset-shadow-light);
   }
 
   /* Depressed / active tactile state */
