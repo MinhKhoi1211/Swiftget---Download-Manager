@@ -607,10 +607,10 @@ export function App() {
               }`}
             >
               <span className="flex items-center gap-2">
-                <Download className="w-3.5 h-3.5 text-[#335C67]" />
+                <Download className="w-3.5 h-3.5" style={{ color: "var(--icon-blue)" }} />
                 <span>All Downloads</span>
               </span>
-              {filter === "all" && <span className="w-2 h-2 rounded-full bg-[#335C67]" />}
+              {filter === "all" && <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--icon-blue)" }} />}
             </button>
 
             <button
@@ -620,10 +620,10 @@ export function App() {
               }`}
             >
               <span className="flex items-center gap-2">
-                <Zap className="w-3.5 h-3.5 text-[#E09F3E]" />
+                <Zap className="w-3.5 h-3.5" style={{ color: "var(--icon-amber)" }} />
                 <span>Active ({activeCount})</span>
               </span>
-              {filter === "downloading" && <span className="w-2 h-2 rounded-full bg-[#E09F3E]" />}
+              {filter === "downloading" && <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--icon-amber)" }} />}
             </button>
 
             <button
@@ -633,10 +633,10 @@ export function App() {
               }`}
             >
               <span className="flex items-center gap-2">
-                <Clock className="w-3.5 h-3.5 text-[#C87D28]" />
+                <Clock className="w-3.5 h-3.5" style={{ color: "var(--icon-orange)" }} />
                 <span>Queued ({queuedCount})</span>
               </span>
-              {filter === "queued" && <span className="w-2 h-2 rounded-full bg-[#C87D28]" />}
+              {filter === "queued" && <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "var(--icon-orange)" }} />}
             </button>
 
             <div className="flex items-center gap-3 px-3 py-1">
@@ -646,7 +646,7 @@ export function App() {
                   filter === "completed" ? "underline font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
                 }`}
               >
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#2E7D6B]" />
+                <CheckCircle2 className="w-3.5 h-3.5" style={{ color: "var(--icon-teal)" }} />
                 <span>Completed</span>
               </button>
               <button
@@ -655,7 +655,7 @@ export function App() {
                   filter === "failed" ? "underline font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
                 }`}
               >
-                <AlertCircle className="w-3.5 h-3.5 text-[#9E2A2B]" />
+                <AlertCircle className="w-3.5 h-3.5" style={{ color: "var(--icon-red)" }} />
                 <span>Failed</span>
               </button>
             </div>
@@ -667,11 +667,11 @@ export function App() {
               CATEGORIES
             </div>
             {[
-              { key: "videos", label: "Videos", icon: Film, color: "#9E2A2B" },
-              { key: "audio", label: "Audio", icon: Music, color: "#E09F3E" },
-              { key: "documents", label: "Documents", icon: FileText, color: "#335C67" },
-              { key: "programs", label: "Programs", icon: Cpu, color: "#8B5E3C" },
-              { key: "archives", label: "Archives", icon: Archive, color: "#2E7D6B" },
+              { key: "videos", label: "Videos", icon: Film, color: "var(--icon-red)" },
+              { key: "audio", label: "Audio", icon: Music, color: "var(--icon-amber)" },
+              { key: "documents", label: "Documents", icon: FileText, color: "var(--icon-blue)" },
+              { key: "programs", label: "Programs", icon: Cpu, color: "var(--icon-bronze)" },
+              { key: "archives", label: "Archives", icon: Archive, color: "var(--icon-teal)" },
             ].map(({ key, label, icon: Icon, color }) => (
               <button
                 key={key}

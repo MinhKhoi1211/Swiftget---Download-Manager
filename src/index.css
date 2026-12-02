@@ -33,6 +33,13 @@
   --neu-selected-border: #9E2A2B;
   --neu-scrollbar-thumb: rgba(84, 11, 14, 0.18);
   --neu-scrollbar-thumb-hover: rgba(84, 11, 14, 0.34);
+
+  --icon-blue: #335C67;
+  --icon-amber: #E09F3E;
+  --icon-orange: #C87D28;
+  --icon-teal: #2E7D6B;
+  --icon-red: #9E2A2B;
+  --icon-bronze: #8B5E3C;
 }
 
 :root[data-theme="dark"] {
@@ -43,22 +50,29 @@
   --neu-surface-solid: #1D242B;
   --neu-inset-bg: #0B0E12;
   --neu-pressed-bg: #090C0F;
-  --neu-text: #EAE6DC;
-  --neu-text-muted: #9BA5B0;
-  --neu-divider: rgba(234, 230, 220, 0.10);
-  --neu-track-off: #262F38;
+  --neu-text: #F2EFE9;
+  --neu-text-muted: #B6C0CC;
+  --neu-divider: rgba(242, 239, 233, 0.14);
+  --neu-track-off: #2A343E;
 
-  --neu-shadow-light: rgba(40, 50, 60, 0.45);
-  --neu-shadow-dark: rgba(5, 8, 12, 0.65);
+  --neu-shadow-light: rgba(48, 60, 72, 0.45);
+  --neu-shadow-dark: rgba(4, 7, 11, 0.72);
   --neu-shadow-taupe: var(--neu-shadow-dark);
-  --neu-shadow-taupe-deep: rgba(4, 6, 10, 0.80);
-  --neu-inset-shadow-light: rgba(255, 255, 255, 0.05);
-  --neu-inset-shadow-dark: rgba(5, 8, 12, 0.78);
-  --neu-border-subtle: rgba(234, 230, 220, 0.08);
-  --neu-border-default: rgba(234, 230, 220, 0.16);
+  --neu-shadow-taupe-deep: rgba(4, 6, 10, 0.85);
+  --neu-inset-shadow-light: rgba(255, 255, 255, 0.07);
+  --neu-inset-shadow-dark: rgba(4, 7, 11, 0.85);
+  --neu-border-subtle: rgba(242, 239, 233, 0.13);
+  --neu-border-default: rgba(242, 239, 233, 0.24);
   --neu-selected-border: #E09F3E;
-  --neu-scrollbar-thumb: rgba(234, 230, 220, 0.18);
-  --neu-scrollbar-thumb-hover: rgba(234, 230, 220, 0.34);
+  --neu-scrollbar-thumb: rgba(242, 239, 233, 0.22);
+  --neu-scrollbar-thumb-hover: rgba(242, 239, 233, 0.40);
+
+  --icon-blue: #6EC1D4;
+  --icon-amber: #F0B454;
+  --icon-orange: #E59848;
+  --icon-teal: #57C4AA;
+  --icon-red: #E86B6C;
+  --icon-bronze: #D4A373;
 }
 
 @layer base {
