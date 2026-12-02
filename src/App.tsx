@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   Play,
@@ -143,6 +143,9 @@ export function App() {
     desktop: "C:\\Users\\Surface\\Desktop",
   });
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; item: DownloadItem } | null>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const navRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [pillStyle, setPillStyle] = useState({ top: 0, left: 0, width: 0, height: 0, opacity: 0 });
   const [propertiesItem, setPropertiesItem] = useState<DownloadItem | null>(null);
   const [checksumInfo, setChecksumInfo] = useState<{ fileName: string; sha256: string } | null>(null);
   const [settings, setSettings] = useState<SwiftGetSettings>(() => {
@@ -630,6 +633,30 @@ export function App() {
     return () => window.removeEventListener("focus", checkWebClipboard);
   }, []);
 
+  useLayoutEffect(() => {
+    const updatePill = () => {
+      const aside = sidebarRef.current;
+      const btn = navRefs.current[filter];
+      if (!aside || !btn) {
+        setPillStyle((prev) => ({ ...prev, opacity: 0 }));
+        return;
+      }
+      const asideRect = aside.getBoundingClientRect();
+      const btnRect = btn.getBoundingClientRect();
+      const isCompact = filter === "completed" || filter === "failed";
+      setPillStyle({
+        top: btnRect.top - asideRect.top - (isCompact ? 3 : 0),
+        left: btnRect.left - asideRect.left - (isCompact ? 8 : 0),
+        width: btnRect.width + (isCompact ? 16 : 0),
+        height: btnRect.height + (isCompact ? 6 : 0),
+        opacity: 1,
+      });
+    };
+    updatePill();
+    window.addEventListener("resize", updatePill);
+    return () => window.removeEventListener("resize", updatePill);
+  }, [filter, items.length]);
+
   const scanFileVirus = async (item: DownloadItem) => {
     setItems((prev) =>
       prev.map((i) => (i.id === item.id ? { ...i, virusStatus: "scanning" } : i))
@@ -691,8 +718,26 @@ export function App() {
   return (
     <div className="bg-[var(--neu-canvas)] min-h-[100dvh] h-[100dvh] w-screen overflow-hidden flex font-sans text-[var(--neu-text)] select-none transition-colors duration-200">
       {/* Left Sidebar */}
-      <aside className="w-56 shrink-0 border-r border-[var(--neu-divider)] bg-[var(--neu-sidebar)] px-4 py-5 flex flex-col justify-between transition-colors duration-200">
-        <div className="space-y-5">
+      <aside
+        ref={sidebarRef}
+        className="relative w-56 shrink-0 border-r border-[var(--neu-divider)] bg-[var(--neu-sidebar)] px-4 py-5 flex flex-col justify-between transition-colors duration-200"
+      >
+        {/* Sliding Carved-Hole Selection Pill */}
+        <div
+          aria-hidden="true"
+          className="neu-inset rounded-full pointer-events-none absolute z-0"
+          style={{
+            top: 0,
+            left: 0,
+            width: pillStyle.width,
+            height: pillStyle.height,
+            opacity: pillStyle.opacity,
+            transform: `translate3d(${pillStyle.left}px, ${pillStyle.top}px, 0)`,
+            transition:
+              "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), width 260ms cubic-bezier(0.22, 1, 0.36, 1), height 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease",
+          }}
+        />
+        <div className="relative z-10 space-y-5">
           {/* Brand */}
           <div data-tauri-drag-region className="flex items-center gap-3 px-1">
             <img src={swiftgetLogo} alt="SwiftGet" className="w-10 h-10 rounded-xl shadow-md" />
@@ -702,9 +747,10 @@ export function App() {
           {/* Status Nav */}
           <div className="space-y-1.5 text-[13px]">
             <button
+              ref={(el) => { navRefs.current.all = el; }}
               onClick={() => setFilter("all")}
               className={`nav-item-pill w-full text-left px-3 py-1.5 rounded-full font-medium flex items-center justify-between focus:outline-none ${
-                filter === "all" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] hover:translate-x-0.5"
+                filter === "all" ? "text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
               }`}
             >
               <span className="flex items-center gap-2">
@@ -715,9 +761,10 @@ export function App() {
             </button>
 
             <button
+              ref={(el) => { navRefs.current.downloading = el; }}
               onClick={() => setFilter("downloading")}
               className={`nav-item-pill w-full text-left px-3 py-1.5 rounded-full font-medium flex items-center justify-between focus:outline-none ${
-                filter === "downloading" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] hover:translate-x-0.5"
+                filter === "downloading" ? "text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
               }`}
             >
               <span className="flex items-center gap-2">
@@ -728,9 +775,10 @@ export function App() {
             </button>
 
             <button
+              ref={(el) => { navRefs.current.queued = el; }}
               onClick={() => setFilter("queued")}
               className={`nav-item-pill w-full text-left px-3 py-1.5 rounded-full font-medium flex items-center justify-between focus:outline-none ${
-                filter === "queued" ? "neu-inset text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] hover:translate-x-0.5"
+                filter === "queued" ? "text-[var(--neu-text)] font-semibold" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
               }`}
             >
               <span className="flex items-center gap-2">
@@ -742,18 +790,20 @@ export function App() {
 
             <div className="flex items-center gap-3 px-3 py-1">
               <button
+                ref={(el) => { navRefs.current.completed = el; }}
                 onClick={() => setFilter("completed")}
                 className={`nav-item-pill font-medium flex items-center gap-1.5 focus:outline-none ${
-                  filter === "completed" ? "underline font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+                  filter === "completed" ? "font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
                 }`}
               >
                 <CheckCircle2 className="w-3.5 h-3.5" style={{ color: "var(--icon-teal)" }} />
                 <span>Completed</span>
               </button>
               <button
+                ref={(el) => { navRefs.current.failed = el; }}
                 onClick={() => setFilter("failed")}
                 className={`nav-item-pill font-medium flex items-center gap-1.5 focus:outline-none ${
-                  filter === "failed" ? "underline font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
+                  filter === "failed" ? "font-semibold text-[var(--neu-text)]" : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
                 }`}
               >
                 <AlertCircle className="w-3.5 h-3.5" style={{ color: "var(--icon-red)" }} />
@@ -777,11 +827,12 @@ export function App() {
             ].map(({ key, label, icon: Icon, color }) => (
               <button
                 key={key}
+                ref={(el) => { navRefs.current[key] = el; }}
                 onClick={() => setFilter(key)}
                 className={`nav-item-pill w-full text-left px-3 py-1.5 rounded-full flex items-center justify-between focus:outline-none ${
                   filter === key
-                    ? "neu-inset font-semibold text-[var(--neu-text)]"
-                    : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)] hover:translate-x-0.5"
+                    ? "font-semibold text-[var(--neu-text)]"
+                    : "text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
                 }`}
               >
                 <span className="flex items-center gap-2">
@@ -797,13 +848,14 @@ export function App() {
         </div>
 
         {/* Settings Nav + Reactive Mini Mascot */}
-        <div className="space-y-3">
+        <div className="relative z-10 space-y-3">
           <button
+            ref={(el) => { navRefs.current.settings = el; }}
             type="button"
             onClick={() => setFilter("settings")}
-            className={`w-full px-3 py-1.5 rounded-full text-[13px] transition flex items-center justify-between ${
+            className={`nav-item-pill w-full px-3 py-1.5 rounded-full text-[13px] flex items-center justify-between focus:outline-none ${
               filter === "settings"
-                ? "neu-inset font-semibold text-[var(--neu-text)]"
+                ? "font-semibold text-[var(--neu-text)]"
                 : "font-medium text-[var(--neu-text-muted)] hover:text-[var(--neu-text)]"
             }`}
           >
